@@ -6,7 +6,7 @@ type Regexp struct {
 	dfa *DFA
 }
 
-// Compile parses pattern and compiles it into a Regexp.
+// Compile parses pattern and compiles it through AST -> NFA -> DFA -> MinimizeDFA.
 func Compile(pattern string) (*Regexp, error) {
 	ast, err := Parse(pattern)
 	if err != nil {
@@ -16,7 +16,7 @@ func Compile(pattern string) (*Regexp, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Regexp{dfa: dfa}, nil
+	return &Regexp{dfa: MinimizeDFA(dfa)}, nil
 }
 
 // Match reports whether the entire string s matches the compiled pattern.
