@@ -64,14 +64,19 @@ func FuzzMatch(f *testing.F) {
 			t.Fatalf("Parse(%q) failed after Compile succeeded: %v", pattern, err)
 		}
 		nfa := BuildNFA(ast)
+		dfa, err := BuildDFA(nfa)
+		if err != nil {
+			t.Fatalf("BuildDFA(%q) failed after Compile succeeded: %v", pattern, err)
+		}
 
-		gotDFA := re.Match(input)
+		gotMin := re.Match(input)
+		gotDFA := dfa.Match(input)
 		gotNFA := nfa.Match(input)
 		wantStd := std.MatchString(input)
 
-		if gotDFA != wantStd || gotDFA != gotNFA {
-			t.Fatalf("mismatch pattern=%q input=%q: dfa=%v nfa=%v regexp=%v",
-				pattern, input, gotDFA, gotNFA, wantStd)
+		if gotMin != wantStd || gotMin != gotDFA || gotMin != gotNFA {
+			t.Fatalf("mismatch pattern=%q input=%q: min=%v dfa=%v nfa=%v regexp=%v",
+				pattern, input, gotMin, gotDFA, gotNFA, wantStd)
 		}
 	})
 }
