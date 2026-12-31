@@ -21,6 +21,7 @@ jobs:
           ./rex ast --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/ast.png
           ./rex nfa --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/nfa.png
           ./rex dfa --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/dfa.png
+          ./rex dfa --minimize --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/dfa_min.png
           special=$'a \n"\\\\α'
           ./rex ast --format=dot -- "$special" | dot -Tpng -o artifacts/special_ast.png
           ./rex nfa --format=dot -- "$special" | dot -Tpng -o artifacts/special_nfa.png
