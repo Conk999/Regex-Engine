@@ -63,6 +63,10 @@ func runFormatCmd(cmd string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	format := fs.String("format", "text", "output format (text or dot)")
+	var minimize *bool
+	if cmd == "dfa" {
+		minimize = fs.Bool("minimize", false, "minimize DFA with Moore's algorithm")
+	}
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
@@ -72,7 +76,11 @@ func runFormatCmd(cmd string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintf(stderr, "usage: rex %s [--format=text|dot] <pattern>\n", cmd)
+		if cmd == "dfa" {
+			fmt.Fprintln(stderr, "usage: rex dfa [--minimize] [--format=text|dot] <pattern>")
+		} else {
+			fmt.Fprintf(stderr, "usage: rex %s [--format=text|dot] <pattern>\n", cmd)
+		}
 		return 2
 	}
 
@@ -102,6 +110,9 @@ func runFormatCmd(cmd string, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
+		if *minimize {
+			dfa = regex.MinimizeDFA(dfa)
+		}
 		if *format == "dot" {
 			fmt.Fprintln(stdout, dfa.DOT())
 		} else {
@@ -114,12 +125,13 @@ func runFormatCmd(cmd string, args []string, stdout, stderr io.Writer) int {
 func runTable(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("table", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	minimize := fs.Bool("minimize", false, "minimize DFA with Moore's algorithm")
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: rex table <pattern>")
+		fmt.Fprintln(stderr, "usage: rex table [--minimize] <pattern>")
 		return 2
 	}
 	ast, err := regex.Parse(fs.Arg(0))
@@ -131,6 +143,9 @@ func runTable(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
+	}
+	if *minimize {
+		dfa = regex.MinimizeDFA(dfa)
 	}
 	fmt.Fprintln(stdout, dfa.Table())
 	return 0
