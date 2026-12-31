@@ -32,6 +32,8 @@ go vet ./...
 go test -race -cover ./...
 ```
 
+> Note (Windows PowerShell 5.1): Piping or redirecting `rex nfa` / `rex table` output can corrupt UTF-8 characters such as `ε` and `→`. Set UTF-8 encoding first (`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()`) or use a UTF-8 shell/PowerShell 7+.
+
 ## License
 
 See [LICENSE](LICENSE).
