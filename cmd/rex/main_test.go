@@ -162,3 +162,118 @@ func TestRunMatch(t *testing.T) {
 		})
 	}
 }
+
+func TestRunVisualizationSubcommands(t *testing.T) {
+	tests := []struct {
+		name           string
+		args           []string
+		wantCode       int
+		wantStdoutPart string
+		wantStderrPart string
+	}{
+		{
+			name:           "ast dot format",
+			args:           []string{"ast", "--format=dot", "ab"},
+			wantCode:       0,
+			wantStdoutPart: "digraph AST {",
+		},
+		{
+			name:           "ast text format explicit",
+			args:           []string{"ast", "--format=text", "ab"},
+			wantCode:       0,
+			wantStdoutPart: "Concat\n",
+		},
+		{
+			name:           "ast dash-prefixed pattern via double dash",
+			args:           []string{"ast", "--", "-a+"},
+			wantCode:       0,
+			wantStdoutPart: "Literal('-')",
+		},
+		{
+			name:           "nfa text default",
+			args:           []string{"nfa", "ab"},
+			wantCode:       0,
+			wantStdoutPart: "NFA (start=q0, accept=q3)",
+		},
+		{
+			name:           "nfa dot format",
+			args:           []string{"nfa", "--format=dot", "ab"},
+			wantCode:       0,
+			wantStdoutPart: "digraph NFA {",
+		},
+		{
+			name:           "nfa dash-prefixed pattern via double dash",
+			args:           []string{"nfa", "--format=dot", "--", "-a"},
+			wantCode:       0,
+			wantStdoutPart: `[label="-"];`,
+		},
+		{
+			name:           "dfa text default",
+			args:           []string{"dfa", "ab"},
+			wantCode:       0,
+			wantStdoutPart: "DFA (start=q0",
+		},
+		{
+			name:           "dfa dot format",
+			args:           []string{"dfa", "--format=dot", "(a|b)*abb"},
+			wantCode:       0,
+			wantStdoutPart: "digraph DFA {",
+		},
+		{
+			name:           "dfa unknown flag minimize rejected before M6",
+			args:           []string{"dfa", "--minimize", "ab"},
+			wantCode:       2,
+			wantStderrPart: "minimize",
+		},
+		{
+			name:           "table subcommand",
+			args:           []string{"table", "(a|b)*abb"},
+			wantCode:       0,
+			wantStdoutPart: "| State | a | b |",
+		},
+		{
+			name:           "table dash-prefixed pattern via double dash",
+			args:           []string{"table", "--", "-a"},
+			wantCode:       0,
+			wantStdoutPart: "| - |",
+		},
+		{
+			name:           "unknown format value",
+			args:           []string{"dfa", "--format=xml", "ab"},
+			wantCode:       2,
+			wantStderrPart: "unknown format",
+		},
+		{
+			name:           "invalid pattern in nfa",
+			args:           []string{"nfa", "a**"},
+			wantCode:       2,
+			wantStderrPart: "position 2",
+		},
+		{
+			name:           "missing pattern in table",
+			args:           []string{"table"},
+			wantCode:       2,
+			wantStderrPart: "usage:",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			gotCode := run(tc.args, &stdout, &stderr)
+			if gotCode != tc.wantCode {
+				t.Fatalf("run(%v) code = %d, want %d (stderr=%q)", tc.args, gotCode, tc.wantCode, stderr.String())
+			}
+			if tc.wantStdoutPart != "" && !strings.Contains(stdout.String(), tc.wantStdoutPart) {
+				t.Fatalf("run(%v) stdout = %q, want substring %q", tc.args, stdout.String(), tc.wantStdoutPart)
+			}
+			if tc.wantStderrPart == "" {
+				if stderr.Len() != 0 {
+					t.Fatalf("run(%v) unexpected stderr: %q", tc.args, stderr.String())
+				}
+			} else if !strings.Contains(stderr.String(), tc.wantStderrPart) {
+				t.Fatalf("run(%v) stderr = %q, want substring %q", tc.args, stderr.String(), tc.wantStderrPart)
+			}
+		})
+	}
+}
