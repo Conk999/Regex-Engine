@@ -10,3 +10,26 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test -race -cover ./...
+      - name: Render DOT automata to PNG
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq graphviz fonts-dejavu-core
+          mkdir -p artifacts
+          go build -o ./rex ./cmd/rex
+          ./rex ast --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/ast.png
+          ./rex nfa --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/nfa.png
+          ./rex dfa --format=dot '(a|b)*abb' | dot -Tpng -o artifacts/dfa.png
+          special=$'a \n"\\\\α'
+          ./rex ast --format=dot -- "$special" | dot -Tpng -o artifacts/special_ast.png
+          ./rex nfa --format=dot -- "$special" | dot -Tpng -o artifacts/special_nfa.png
+          ./rex dfa --format=dot -- "$special" | dot -Tpng -o artifacts/special_dfa.png
+          for f in artifacts/*.png; do
+            test -s "$f"
+          done
+          ls -lh artifacts/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: automata-pngs
+          path: artifacts/*.png
