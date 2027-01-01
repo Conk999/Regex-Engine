@@ -2,7 +2,7 @@
 
 Compile a regular expression into a minimal DFA, inspect each step, and match full strings without backtracking. The engine uses only the Go standard library.
 
-[Release v1.0.0](https://github.com/Conk999/Regex-Engine/releases/tag/v1.0.0) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
+[Latest release](https://github.com/Conk999/Regex-Engine/releases/latest) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
 
 ## Architecture
 
@@ -52,7 +52,28 @@ func main() {
 }
 ```
 
-`*regex.Regexp` is immutable after `Compile` and safe for concurrent use by multiple goroutines.
+`*regex.Regexp` is immutable after `Compile` and safe for concurrent use by multiple goroutines. A zero-value `Regexp` rejects every input, including the empty string. Compile `""` to match only the empty string.
+
+### Compilation controls in v1.1
+
+Use `regex.CompileContext(ctx, pattern)` to cancel a compilation. To also cap DFA work, pass a budget as shown below. The example uses the standard `context` and `errors` packages alongside `regex`.
+
+```go
+opts := regex.CompileOptions{MaxWork: 100_000}
+re, err := opts.Compile(context.Background(), "(a|b)*abb")
+switch {
+case errors.Is(err, regex.ErrWorkLimit):
+    fmt.Println("work budget exceeded")
+case errors.Is(err, regex.ErrDFAStateLimit):
+    fmt.Println("too many DFA states")
+case err != nil:
+    fmt.Println(err)
+default:
+    fmt.Println(re.Match("aabb")) // true
+}
+```
+
+Each call gets a fresh budget. Zero leaves the work budget disabled. The same pattern and budget produce the same work-limit decision within a version unless canceled. Work units account for subsets, transitions and Moore refinement. They do not measure elapsed time or memory. See [v1.1 contracts and measurements](docs/compile-controls.md) for cancellation, limits and manual automata.
 
 ## CLI Usage
 
@@ -139,14 +160,14 @@ CI automatically renders `ast.png`, `nfa.png`, `dfa.png`, `dfa_min.png`, and edg
 - Full-string matching only (no substring search, capture groups, or backreferences).
 - No character classes (`[a-z]`, `\d`), anchors (`^`, `$`), or counted repetitions (`{n,m}`); `[ ] { } ^ $` must be escaped so behavior never diverges silently from Go's `regexp`.
 - `Parse` and `Compile` reject patterns longer than 1,000 runes.
-- Subset construction returns an error if it needs more than 10,000 DFA states before minimization, counting any reachable dead state. These limits do not cap compilation time or memory use. `Compile` has no cancellation option.
+- Subset construction returns an error if it needs more than 10,000 DFA states before minimization, counting any reachable dead state. These limits do not cap compilation time or memory use. The CLI and `Compile` use the default limits.
 - Duplicate quantifiers (`a**`, `a+?`) are syntax errors; wrap in parentheses (`(a*)*`) if nesting is intended.
 
 ## Benchmarks
 
 The benchmarks measure compilation and matching separately. The Bytes / op column reports the total bytes allocated per operation. Peak memory usage can differ.
 
-Measured with Go `1.25.1` (`windows/amd64`) on `13th Gen Intel(R) Core(TM) i7-13650HX` after Moore minimization (`go test -run=^$ -bench=. -benchmem ./regex`):
+The following v1.0 baseline was measured with Go `1.25.1` (`windows/amd64`) on `13th Gen Intel(R) Core(TM) i7-13650HX` after Moore minimization (`go test -run=^$ -bench=. -benchmem ./regex`). See [v1.1 measurements](docs/compile-controls.md#measurements) for the compilation controls.
 
 | Benchmark | Time / op | Throughput | Bytes / op | Allocs / op |
 | --- | --- | --- | --- | --- |
