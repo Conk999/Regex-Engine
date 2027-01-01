@@ -22,6 +22,25 @@ func TestSteps(t *testing.T) {
 		if v.Match != re.Match(tc.input) {
 			t.Fatal(tc)
 		}
+		for i, active := range v.NFA.Trace {
+			state := v.DFA.Trace[i][0]
+			group := v.Min.Trace[i][0]
+			if !slices.Equal(active, v.DFA.Nodes[state].Members) ||
+				!slices.Contains(v.Min.Nodes[group].Members, state) {
+				t.Fatalf("%q step %d: inconsistent state origins", tc, i)
+			}
+			if i == 0 {
+				continue
+			}
+			for _, g := range []Graph{v.NFA, v.DFA, v.Min} {
+				for _, edge := range g.Moves[i-1] {
+					e := g.Edges[edge]
+					if !slices.Contains(g.Trace[i-1], e.From) || !slices.Contains(g.Trace[i], e.To) {
+						t.Fatalf("%q step %d: bad transition %+v", tc, i, e)
+					}
+				}
+			}
+		}
 		for _, g := range []Graph{v.NFA, v.DFA, v.Min} {
 			if len(g.Trace) != len([]rune(tc.input))+1 {
 				t.Fatal(tc)
