@@ -12,11 +12,11 @@ Try it online at [conk999.github.io/Regex-Engine](https://conk999.github.io/Rege
 go run ./cmd/rexweb
 ```
 
-Open `dist/index.html` in a browser. The file includes the Go engine compiled to WebAssembly and works offline. To choose a different output file, run `go run ./cmd/rexweb -o rex.html`.
+Open `dist/index.html` in a browser. The single-file bundle (~1.23 MB) embeds the gzip-compressed Go engine as WebAssembly, keeps the worker warm across runs, and works offline. To choose a different output file, run `go run ./cmd/rexweb -o rex.html`.
 
-![Rex stepping through aababb with the minimized DFA and transition table](docs/visualizer.png)
+![Rex visualizer stepping through aababb with suggested DFA examples, glowing minimized DFA, sound toggle, and transition table](docs/visualizer.png)
 
-Try `(a|b)*abb` with `abbc`. Step through `abb`, then read the final `c` to see why a matching prefix can still fail a full match. Switch stages at the same step, select a DFA state to see its NFA subset, or download the diagram as SVG.
+Try `(a|b)*abb` with `abbc` or click any auto-suggested `Try:` chip generated from the minimized DFA (`✓` accepted and `✕` rejected). Step through `abb`, then read the final `c` to see the graph, progress bar, and status banner switch to red when a matching prefix hits the dead state. The site also includes a bilingual EN/ID Guide, state-aware Web Audio feedback, NFA subset inspection, and SVG export.
 
 The visualizer limits patterns to 64 runes, inputs to 128 runes, and DFAs to 256 states. It switches to a table for diagrams above 55 nodes or 170 edges. These limits apply only to the website.
 
@@ -202,9 +202,12 @@ The following v1.0 baseline was measured with Go `1.25.1` (`windows/amd64`) on `
 
 ## Project Layout
 
-- `cmd/rex/` — CLI entrypoint (`match`, `ast`, `nfa`, `dfa`, `table`)
 - `regex/` — Core library (`ast.go`, `parser.go`, `nfa.go`, `dfa.go`, `minimize.go`, `dot.go`, `regex.go`)
-- `docs/PRD.md` — Product Requirements Document
+- `cmd/rex/` — CLI entrypoint (`match`, `ast`, `nfa`, `dfa`, `table`)
+- `cmd/rexweb/` — Standalone offline visualizer builder (embeds gzipped Go WebAssembly)
+- `internal/visual/` — Automata graph traces, subset origins, and per-rune simulation data
+- `web/` — Visualizer frontend (`index.html`, `style.css`, `app.js`, `graph.js`, `worker.js`, `wasm/`)
+- `docs/` — [PRD](docs/PRD.md), [Indonesian TBA guide](docs/TBA.md), [v1.1 compilation controls](docs/compile-controls.md), and diagrams
 
 ## Verification
 
