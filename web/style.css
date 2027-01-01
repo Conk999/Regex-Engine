@@ -141,6 +141,12 @@ h1 {
   margin: 4px 0 0 21px;
   font-weight: 500;
 }
+h1 .by {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
 .nav-actions {
   margin-left: auto;
   gap: 12px;
@@ -152,11 +158,23 @@ h1 {
   width: 14px;
 }
 .nav-actions a {
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  padding: 0 0 0 22px;
-  min-height: 24px;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin-left: 10px;
+  border-radius: 8px;
   color: #eee;
+}
+.nav-actions a::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 .nav-actions a svg {
   width: 22px;
@@ -848,7 +866,11 @@ dialog::backdrop {
     gap: 2px;
   }
   .nav-actions a {
-    padding-left: 12px;
+    padding: 0;
+    margin-left: 10px;
+  }
+  .nav-actions a::before {
+    left: -6px;
   }
   .nav-actions button {
     font-size: 13px;
