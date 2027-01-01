@@ -349,7 +349,7 @@ const guides = {
     sections: [
       [
         '1. Enter a pattern',
-        'Use | for alternatives, () for groups, * for zero or more, + for one or more and ? for optional. A dot matches one rune except newline. Use a backslash to escape punctuation such as a literal dot.',
+        'Use | for alternatives, () for groups, * for zero or more, + for one or more (Kleene plus) and ? for optional. Unlike textbooks that write + for union, rex always requires | for OR—so (0+1) matches one or more 0s followed by 1, and (0*+1) is a syntax error. A dot matches one rune except newline. Use a backslash to escape punctuation such as a literal dot.',
       ],
       [
         '2. Compare stages',
@@ -361,7 +361,7 @@ const guides = {
       ],
       [
         '4. Inspect the graph',
-        'Select a state or table row to inspect its origin. Drag to pan, scroll to zoom or focus the graph and use the arrow keys. OTHER excludes literal symbols and newline. Dead states appear automatically when reached.',
+        'Select a state or table row to inspect its origin. Drag to pan, scroll to zoom or focus the graph and use the arrow keys. OTHER excludes literal symbols and newline. Internally the DFA is fully defined (including newline, OTHER, and the dead state), though dead states stay hidden until reached or toggled with Dead state.',
       ],
       [
         'Local execution',
@@ -374,7 +374,7 @@ const guides = {
     sections: [
       [
         '1. Masukkan pola',
-        'Gunakan | untuk alternatif, () untuk pengelompokan, * untuk nol atau lebih, + untuk satu atau lebih, dan ? untuk opsional. Titik (.) cocok dengan satu karakter (rune) selain baris baru. Gunakan backslash (\\) untuk men-escape tanda baca, misalnya titik literal.',
+        'Gunakan | untuk alternatif, () untuk pengelompokan, * untuk nol atau lebih, + untuk satu atau lebih (Kleene plus), dan ? untuk opsional. Berbeda dari beberapa slide/buku yang memakai + sebagai Union (ATAU), di rex Union wajib memakai |—jadi (0+1) berarti satu atau lebih 0 diikuti 1, sedangkan (0*+1) adalah syntax error. Titik (.) cocok dengan satu karakter (rune) selain baris baru. Gunakan backslash (\\) untuk men-escape tanda baca, misalnya titik literal.',
       ],
       [
         '2. Bandingkan tahap',
@@ -386,7 +386,7 @@ const guides = {
       ],
       [
         '4. Periksa graf',
-        'Pilih state atau baris tabel untuk melihat asalnya. Seret untuk menggeser, scroll untuk zoom, atau fokuskan graf lalu pakai tombol panah. OTHER mencakup semua karakter selain simbol literal dalam pola dan baris baru. Dead state tampil otomatis saat dicapai.',
+        'Pilih state atau baris tabel untuk melihat asalnya. Seret untuk menggeser, scroll untuk zoom, atau fokuskan graf lalu pakai tombol panah. OTHER mencakup semua karakter selain simbol literal dalam pola dan baris baru. Secara internal DFA bersifat fully defined (termasuk baris baru, OTHER, dan dead state), tetapi dead state disembunyikan sampai dicapai atau toggle Dead state dinyalakan.',
       ],
       [
         'Eksekusi lokal',
