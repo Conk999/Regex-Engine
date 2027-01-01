@@ -2,11 +2,11 @@
 
 Compile a regular expression into a minimal DFA, inspect each step, and match full strings without backtracking. The engine uses only the Go standard library.
 
-[Latest release](https://github.com/Conk999/Regex-Engine/releases/latest) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
+[Live visualizer](https://conk999.github.io/Regex-Engine/) · [Latest release](https://github.com/Conk999/Regex-Engine/releases/latest) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
 
 ## Interactive visualizer
 
-Build the standalone website from the repository root with Go 1.25.1 or newer.
+Try it online at [conk999.github.io/Regex-Engine](https://conk999.github.io/Regex-Engine/), or build the standalone website from the repository root with Go 1.25.1 or newer.
 
 ```sh
 go run ./cmd/rexweb
