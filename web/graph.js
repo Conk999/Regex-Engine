@@ -284,6 +284,7 @@ function draw() {
       bundled.has(To + '-' + From),
     );
     const line = shape(paths, 'path', {
+      class: 'edge',
       d,
       fill: 'none',
       stroke: '#a2a9b6',
@@ -295,6 +296,7 @@ function draw() {
     const label = group.map((e) => (e.Label === ',' ? "','" : e.Label)).join(', ');
     const w = Math.max(30, Array.from(label).length * 11 + 14);
     const rect = shape(labels, 'rect', {
+      class: 'edge-pill',
       x: x - w / 2,
       y: y - 14,
       width: w,
@@ -318,7 +320,7 @@ function draw() {
     const tree = stage === 'AST';
     const halo = tree
       ? null
-      : shape(g, 'circle', { r: 44, fill: 'none', stroke: lime, 'stroke-width': 1.5, opacity: 0 });
+      : shape(g, 'circle', { class: 'halo', r: 44, fill: 'none', stroke: lime, 'stroke-width': 1.5, opacity: 0 });
     const w = Math.max(110, Array.from(n.Label).length * 11 + 24);
     const body = shape(g, tree ? 'rect' : 'circle', {
       class: 'body',
@@ -354,9 +356,12 @@ function paint() {
     set = g.Trace?.[index] || [],
     moves = g.Moves?.[index - 1] || [];
   for (const [id, el] of nodeElements) {
-    const { n, body, txt, ring, halo } = el,
+    const { g: nodeGroup, n, body, txt, ring, halo } = el,
       active = set.includes(id),
       picked = selection === id;
+    nodeGroup.classList.toggle('is-active', active);
+    nodeGroup.classList.toggle('is-accept', !!n.Accept);
+    nodeGroup.classList.toggle('is-picked', picked);
     const ink = active ? '#162009' : n.Accept ? green : '#edf0f4';
     body.setAttribute('fill', active ? lime : n.Accept ? '#14312c' : '#23272e');
     body.setAttribute('stroke', picked ? '#fff' : active ? lime : n.Accept ? green : '#959daa');
@@ -370,8 +375,11 @@ function paint() {
   }
   for (const { group, line, rect, text } of routeElements) {
     const hit = group.some((e) => moves.includes(e.id));
+    line.classList.toggle('is-hit', hit);
     line.setAttribute('stroke', hit ? lime : '#a2a9b6');
+    line.setAttribute('stroke-width', hit ? 2.6 : 2.25);
     line.setAttribute('marker-end', hit ? 'url(#lit)' : 'url(#arrow)');
+    rect.setAttribute('fill', hit ? '#222d0f' : '#25292e');
     rect.setAttribute('stroke', hit ? lime : '#41464d');
     text.setAttribute('fill', hit ? lime : '#e2e6eb');
   }
