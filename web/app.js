@@ -26,6 +26,8 @@ const icons = {
   x: 'M6 6l12 12M6 18 18 6',
   check: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12l3 3 5-6',
   cpu: 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+  volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14',
+  mute: 'M11 5 6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6',
 };
 function icon(name) {
   const s = document.createElementNS(NS, 'svg');
@@ -64,7 +66,82 @@ let view,
   timer,
   worker,
   timeout,
-  dirty = false;
+  dirty = false,
+  soundOn = true,
+  audioCtx;
+try {
+  if (localStorage.getItem('rex-sound') === '0') soundOn = false;
+} catch {}
+function ensureAudio() {
+  if (!soundOn) return null;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+function tone(freq, dur, type, vol, endFreq, delay = 0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  } catch {}
+}
+function playStepSound() {
+  if (!soundOn || !view) return;
+  if (index === input.length) {
+    if (view.Match) {
+      tone(523.25, 0.14, 'sine', 0.09, 0, 0);
+      tone(783.99, 0.24, 'sine', 0.08, 0, 0.085);
+    } else {
+      tone(329.63, 0.13, 'triangle', 0.07, 293.66, 0);
+      tone(220, 0.22, 'triangle', 0.07, 196, 0.09);
+    }
+    return;
+  }
+  const g = stage === 'AST' ? view.Min : graph();
+  const states = g.Trace?.[index] || [];
+  if (!states.length || g.Nodes[states[0]]?.Dead) {
+    tone(175, 0.095, 'triangle', 0.08, 115);
+  } else if (states.some((id) => g.Nodes[id].Accept)) {
+    tone(620, 0.065, 'triangle', 0.06, 680);
+  } else {
+    const ratio = input.length ? index / input.length : 0;
+    tone(380 + ratio * 120, 0.045, 'sine', 0.055);
+  }
+}
+function syncSoundBtn() {
+  const btn = $('sound');
+  btn.setAttribute('aria-pressed', String(soundOn));
+  btn.title = btn.ariaLabel = soundOn ? 'Mute simulation sound' : 'Unmute simulation sound';
+  btn.setAttribute('aria-label', btn.title);
+  btn.replaceChildren(icon(soundOn ? 'volume' : 'mute'));
+}
+syncSoundBtn();
+$('sound').onclick = () => {
+  soundOn = !soundOn;
+  try {
+    localStorage.setItem('rex-sound', soundOn ? '1' : '0');
+  } catch {}
+  syncSoundBtn();
+  if (soundOn) tone(520, 0.04, 'sine', 0.06);
+};
 const graph = () => view[stage];
 const isDFA = () => stage === 'Min' || stage === 'DFA';
 function visible() {
@@ -235,12 +312,14 @@ function render(redraw = false) {
       );
   }
 }
-function step(value) {
+function step(value, silent = false) {
   if (!view || dirty) return;
+  const prev = index;
   const ids = visible().ids;
   selection = null;
   index = Math.max(0, Math.min(value, input.length));
   render(ids.length !== visible().ids.length);
+  if (!silent && index !== prev) playStepSound();
   const active = graph().Trace?.[index];
   if (active?.length === 1) {
     reveal(active[0]);
@@ -267,7 +346,8 @@ function play() {
     status();
     return;
   }
-  if (index === input.length) step(0);
+  ensureAudio();
+  if (index === input.length) step(0, true);
   $('play').replaceChildren(icon('pause'), 'Pause');
   timer = setInterval(() => step(index + 1), 900 / parseFloat($('speed').value));
   status();

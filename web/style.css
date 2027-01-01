@@ -597,6 +597,33 @@ h2 {
 h2 svg {
   color: var(--lime);
 }
+.sim-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#sound {
+  width: 31px;
+  min-height: 31px;
+  height: 31px;
+  padding: 0;
+  border: 1px solid #393c41;
+  border-radius: 8px;
+  background: #222429;
+  color: var(--dim);
+}
+#sound[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: #cffa6140;
+}
+#sound:hover {
+  color: #fff;
+  background: #2e3239;
+}
+#sound svg {
+  width: 16px;
+  height: 16px;
+}
 .speed {
   border: 1px solid #393c41;
   position: relative;
