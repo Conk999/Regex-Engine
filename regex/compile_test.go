@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -75,6 +76,9 @@ func (c *cancelAt) Err() error {
 }
 
 func TestCompileCancellation(t *testing.T) {
+	if re, err := CompileContext(nil, "a"); re != nil || err == nil {
+		t.Fatal("nil context must fail")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if re, err := CompileContext(ctx, "("); re != nil || !errors.Is(err, context.Canceled) {
@@ -90,6 +94,30 @@ func TestCompileCancellation(t *testing.T) {
 	during := &cancelAt{active, stopActive, 12}
 	if re, err := CompileContext(during, strings.Repeat("a", 100)); re != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("mid-compile: %v %v", re, err)
+	}
+}
+
+func TestConcurrentCompileOptions(t *testing.T) {
+	opts := CompileOptions{MaxWork: 1000}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			for range 10 {
+				re, err := opts.Compile(ctx, "(a|b)*abb")
+				if err != nil || !re.Match("aabb") || re.Match("abab") {
+					t.Errorf("concurrent compilation failed: %v", err)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	re, err := opts.Compile(ctx, "a")
+	cancel()
+	if err != nil || !re.Match("a") {
+		t.Fatalf("canceling after compilation affected Match: %v", err)
 	}
 }
 

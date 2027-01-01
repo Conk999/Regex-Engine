@@ -57,4 +57,13 @@ func TestInvalidDFA(t *testing.T) {
 			t.Errorf("invalid DFA accepted: %+v", d)
 		}
 	}
+	for _, d := range []*DFA{
+		{Trans: [][]int{{-1}}, Accept: []bool{true}},
+		{Trans: [][]int{{1}}, Accept: []bool{true}},
+		{Trans: [][]int{nil}, Accept: []bool{true}},
+	} {
+		if d.Match("a") {
+			t.Error("invalid transition accepted input")
+		}
+	}
 }
