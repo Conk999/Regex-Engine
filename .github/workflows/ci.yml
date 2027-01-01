@@ -34,3 +34,10 @@ jobs:
         with:
           name: automata-pngs
           path: artifacts/*.png
+      - name: Build visualizer HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run ./cmd/rexweb -o dist/index.html
+          test -s dist/index.html
+          ls -lh dist/index.html
