@@ -1,11 +1,34 @@
 package regex
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strings"
 	"testing"
 )
+
+func BenchmarkCompileControls(b *testing.B) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opts := CompileOptions{MaxWork: 100_000}
+	for _, tc := range []struct {
+		name    string
+		compile func(context.Context, string) (*Regexp, error)
+	}{
+		{"context", CompileContext},
+		{"context_and_budget", opts.Compile},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := tc.compile(ctx, "(a|b)*abb"); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
 
 func BenchmarkCompile(b *testing.B) {
 	var uniq1000 strings.Builder

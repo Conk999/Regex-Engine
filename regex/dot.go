@@ -9,6 +9,7 @@ import (
 )
 
 // ASTDOT renders an AST as a deterministic Graphviz DOT digraph.
+// Invalid trees render as a single <nil> node.
 func ASTDOT(n Node) string {
 	var b strings.Builder
 	b.WriteString("digraph AST {\n")
@@ -36,7 +37,7 @@ func ASTDOT(n Node) string {
 		}
 		return id
 	}
-	emit(n)
+	emit(normalizeAST(n))
 	b.WriteString("}")
 	return b.String()
 }
@@ -108,7 +109,7 @@ func (n *NFA) DOT() string {
 
 // String renders the DFA's live states and transitions in deterministic text format.
 func (d *DFA) String() string {
-	if d == nil || len(d.Trans) == 0 {
+	if !d.valid() {
 		return "DFA (empty)"
 	}
 	isDead, live := d.liveStates()
@@ -141,7 +142,7 @@ func (d *DFA) DOT() string {
 	b.WriteString("digraph DFA {\n")
 	b.WriteString("  rankdir=LR;\n")
 	b.WriteString("  node [shape=circle];\n")
-	if d != nil && len(d.Trans) > 0 {
+	if d.valid() {
 		isDead, live := d.liveStates()
 		b.WriteString("  __start [shape=none, label=\"\"];\n")
 		for _, s := range live {
@@ -176,7 +177,7 @@ func (d *DFA) DOT() string {
 // Table renders the DFA transition table with start (→) and accept (*) markers.
 // Dead states are omitted; transitions to dead states in displayed columns are "-".
 func (d *DFA) Table() string {
-	if d == nil || len(d.Trans) == 0 {
+	if !d.valid() {
 		return ""
 	}
 	isDead, live := d.liveStates()

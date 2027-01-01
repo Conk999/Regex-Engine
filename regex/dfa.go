@@ -2,15 +2,24 @@ package regex
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
+	"unicode/utf8"
 )
 
 const maxDFAStates = 10000
 
+// ErrDFAStateLimit indicates that subset construction exceeded its state cap.
+// Use errors.Is to distinguish this from a syntax or work limit error.
+var ErrDFAStateLimit = errors.New("DFA state limit exceeded")
+
 // DFA is a deterministic finite automaton produced by subset construction.
 // Symbols holds sorted literal runes from the pattern plus '\n'.
 // Trans[state][len(Symbols)] is the OTHER column for any rune not in Symbols.
+// Manual DFAs must have strictly increasing valid symbols, a valid Start,
+// one Accept entry per state and complete rows with in-range destinations.
+// Rendering and minimization treat malformed tables as empty.
 type DFA struct {
 	Symbols []rune
 	Trans   [][]int
@@ -29,8 +38,18 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 	if nfa == nil || len(nfa.Edges) == 0 {
 		return nil, fmt.Errorf("cannot build DFA from empty NFA")
 	}
+	if !nfa.validIndices() {
+		return nil, fmt.Errorf("cannot build DFA from NFA with invalid state indices")
+	}
+	return constructDFA(nfa, maxStates, nil)
+}
+
+func constructDFA(nfa *NFA, maxStates int, c *compileControl) (*DFA, error) {
+	if err := c.charge(0); err != nil {
+		return nil, err
+	}
 	if maxStates < 1 {
-		return nil, fmt.Errorf("DFA state limit exceeded (max %d states)", maxStates)
+		return nil, fmt.Errorf("%w (max %d states)", ErrDFAStateLimit, maxStates)
 	}
 
 	symbols, symToCol, nlCol := collectAlphabet(nfa)
@@ -43,7 +62,7 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 	scratch := make([]int, 0, numNFA)
 	keyBuf := make([]byte, 0, numNFA*2)
 
-	closure := func(seeds ...[]int) ([]int, bool) {
+	closure := func(seeds ...[]int) ([]int, bool, error) {
 		gen++
 		scratch = scratch[:0]
 		for _, list := range seeds {
@@ -65,8 +84,13 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 				}
 			}
 		}
+		// A closure visits each NFA state at most once. Charge the batch
+		// before sorting, encoding or retaining the subset.
+		if err := c.charge(len(scratch)); err != nil {
+			return nil, false, err
+		}
 		slices.Sort(scratch)
-		return scratch, seen[nfa.Accept] == gen
+		return scratch, seen[nfa.Accept] == gen, nil
 	}
 
 	encodeKey := func(states []int) string {
@@ -88,7 +112,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 			return id, nil
 		}
 		if len(trans) >= maxStates {
-			return -1, fmt.Errorf("DFA state limit exceeded (max %d states)", maxStates)
+			return -1, fmt.Errorf("%w (max %d states)", ErrDFAStateLimit, maxStates)
+		}
+		if err := c.charge(numCols); err != nil {
+			return -1, err
 		}
 		id := len(trans)
 		stateMap[key] = id
@@ -98,7 +125,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 		return id, nil
 	}
 
-	startSet, startAccept := closure([]int{nfa.Start})
+	startSet, startAccept, err := closure([]int{nfa.Start})
+	if err != nil {
+		return nil, err
+	}
 	if _, err := getOrCreate(startSet, startAccept); err != nil {
 		return nil, err
 	}
@@ -110,6 +140,15 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 
 	for currID := 0; currID < len(queue); currID++ {
 		set := queue[currID]
+		if c != nil {
+			units := len(set)
+			for _, st := range set {
+				units += len(nfa.Edges[st])
+			}
+			if err := c.charge(units); err != nil {
+				return nil, err
+			}
+		}
 		touchGen++
 		anyTargets = anyTargets[:0]
 
@@ -147,7 +186,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 			if len(lit) == 0 && len(any) == 0 {
 				nextID, err = getOrCreate(nil, false)
 			} else {
-				nextSet, isAccept := closure(lit, any)
+				nextSet, isAccept, closureErr := closure(lit, any)
+				if closureErr != nil {
+					return nil, closureErr
+				}
 				nextID, err = getOrCreate(nextSet, isAccept)
 			}
 			if err != nil {
@@ -191,9 +233,32 @@ func collectAlphabet(nfa *NFA) ([]rune, map[rune]int, int) {
 	return symbols, symToCol, nlCol
 }
 
-// Match reports whether the entire string s is accepted by the DFA in O(len(s)) time.
+func (d *DFA) valid() bool {
+	if d == nil || d.Start < 0 || d.Start >= len(d.Trans) || len(d.Accept) != len(d.Trans) {
+		return false
+	}
+	for i, r := range d.Symbols {
+		if !utf8.ValidRune(r) || (i > 0 && r <= d.Symbols[i-1]) {
+			return false
+		}
+	}
+	for _, row := range d.Trans {
+		if len(row) != len(d.Symbols)+1 {
+			return false
+		}
+		for _, to := range row {
+			if to < 0 || to >= len(d.Trans) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Match reports whether a well-formed DFA accepts s. It checks only the
+// traversed path, so matching time stays linear for a fixed DFA.
 func (d *DFA) Match(s string) bool {
-	if len(d.Trans) == 0 {
+	if d == nil || d.Start < 0 || d.Start >= len(d.Trans) || len(d.Accept) != len(d.Trans) {
 		return false
 	}
 	state := d.Start
@@ -203,7 +268,13 @@ func (d *DFA) Match(s string) bool {
 		if !ok {
 			col = otherCol
 		}
+		if len(d.Trans[state]) != otherCol+1 {
+			return false
+		}
 		state = d.Trans[state][col]
+		if state < 0 || state >= len(d.Trans) {
+			return false
+		}
 	}
 	return d.Accept[state]
 }

@@ -2,8 +2,10 @@ package regex
 
 import (
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Node represents a node in a parsed regular expression AST.
@@ -37,10 +39,59 @@ func (Concat) isNode()    {}
 func (Alternate) isNode() {}
 func (Repeat) isNode()    {}
 
-// FormatAST renders an AST node as a deterministic indented tree.
+// normalizeAST copies pointer nodes into values. Charge each occurrence so
+// shared subtrees cannot expand without bound. Parsed trees always fit.
+func normalizeAST(root Node) Node {
+	remaining := 4096
+	path := make(map[Node]bool)
+	var visit func(Node) Node
+	visit = func(n Node) Node {
+		remaining--
+		if n == nil || remaining < 0 {
+			return nil
+		}
+		if p := reflect.ValueOf(n); p.Kind() == reflect.Pointer {
+			if p.IsNil() || path[n] {
+				return nil
+			}
+			path[n] = true
+			defer delete(path, n)
+			n, _ = p.Elem().Interface().(Node)
+		}
+		switch v := n.(type) {
+		case Empty, AnyChar:
+			return v
+		case Literal:
+			if utf8.ValidRune(v.R) {
+				return v
+			}
+		case Repeat:
+			if v.Op == '*' || v.Op == '+' || v.Op == '?' {
+				v.Sub = visit(v.Sub)
+				if v.Sub != nil {
+					return v
+				}
+			}
+		case Concat:
+			v.Left, v.Right = visit(v.Left), visit(v.Right)
+			if v.Left != nil && v.Right != nil {
+				return v
+			}
+		case Alternate:
+			v.Left, v.Right = visit(v.Left), visit(v.Right)
+			if v.Left != nil && v.Right != nil {
+				return v
+			}
+		}
+		return nil
+	}
+	return visit(root)
+}
+
+// FormatAST renders an AST as an indented tree. Invalid trees render as <nil>.
 func FormatAST(n Node) string {
 	var b strings.Builder
-	writeAST(&b, n, 0)
+	writeAST(&b, normalizeAST(n), 0)
 	return b.String()
 }
 
