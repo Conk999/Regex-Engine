@@ -2,12 +2,17 @@ package regex
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
 	"unicode/utf8"
 )
 
 const maxDFAStates = 10000
+
+// ErrDFAStateLimit indicates that subset construction exceeded its state cap.
+// Use errors.Is to distinguish this from a syntax or work limit error.
+var ErrDFAStateLimit = errors.New("DFA state limit exceeded")
 
 // DFA is a deterministic finite automaton produced by subset construction.
 // Symbols holds sorted literal runes from the pattern plus '\n'.
@@ -30,11 +35,18 @@ func BuildDFA(nfa *NFA) (*DFA, error) {
 }
 
 func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
+	return constructDFA(nfa, maxStates, nil)
+}
+
+func constructDFA(nfa *NFA, maxStates int, c *compileControl) (*DFA, error) {
+	if err := c.charge(0); err != nil {
+		return nil, err
+	}
 	if nfa == nil || len(nfa.Edges) == 0 {
 		return nil, fmt.Errorf("cannot build DFA from empty NFA")
 	}
 	if maxStates < 1 {
-		return nil, fmt.Errorf("DFA state limit exceeded (max %d states)", maxStates)
+		return nil, fmt.Errorf("%w (max %d states)", ErrDFAStateLimit, maxStates)
 	}
 
 	symbols, symToCol, nlCol := collectAlphabet(nfa)
@@ -47,7 +59,7 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 	scratch := make([]int, 0, numNFA)
 	keyBuf := make([]byte, 0, numNFA*2)
 
-	closure := func(seeds ...[]int) ([]int, bool) {
+	closure := func(seeds ...[]int) ([]int, bool, error) {
 		gen++
 		scratch = scratch[:0]
 		for _, list := range seeds {
@@ -69,8 +81,13 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 				}
 			}
 		}
+		// A closure visits each NFA state at most once. Charge the batch
+		// before sorting, encoding or retaining the subset.
+		if err := c.charge(len(scratch)); err != nil {
+			return nil, false, err
+		}
 		slices.Sort(scratch)
-		return scratch, seen[nfa.Accept] == gen
+		return scratch, seen[nfa.Accept] == gen, nil
 	}
 
 	encodeKey := func(states []int) string {
@@ -92,7 +109,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 			return id, nil
 		}
 		if len(trans) >= maxStates {
-			return -1, fmt.Errorf("DFA state limit exceeded (max %d states)", maxStates)
+			return -1, fmt.Errorf("%w (max %d states)", ErrDFAStateLimit, maxStates)
+		}
+		if err := c.charge(numCols); err != nil {
+			return -1, err
 		}
 		id := len(trans)
 		stateMap[key] = id
@@ -102,7 +122,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 		return id, nil
 	}
 
-	startSet, startAccept := closure([]int{nfa.Start})
+	startSet, startAccept, err := closure([]int{nfa.Start})
+	if err != nil {
+		return nil, err
+	}
 	if _, err := getOrCreate(startSet, startAccept); err != nil {
 		return nil, err
 	}
@@ -114,6 +137,15 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 
 	for currID := 0; currID < len(queue); currID++ {
 		set := queue[currID]
+		if c != nil {
+			units := len(set)
+			for _, st := range set {
+				units += len(nfa.Edges[st])
+			}
+			if err := c.charge(units); err != nil {
+				return nil, err
+			}
+		}
 		touchGen++
 		anyTargets = anyTargets[:0]
 
@@ -151,7 +183,10 @@ func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
 			if len(lit) == 0 && len(any) == 0 {
 				nextID, err = getOrCreate(nil, false)
 			} else {
-				nextSet, isAccept := closure(lit, any)
+				nextSet, isAccept, closureErr := closure(lit, any)
+				if closureErr != nil {
+					return nil, closureErr
+				}
 				nextID, err = getOrCreate(nextSet, isAccept)
 			}
 			if err != nil {

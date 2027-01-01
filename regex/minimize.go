@@ -13,7 +13,11 @@ func MinimizeDFA(d *DFA) *DFA {
 	if !d.valid() {
 		return nil
 	}
+	m, _ := minimizeDFA(d, nil)
+	return m
+}
 
+func minimizeDFA(d *DFA, c *compileControl) (*DFA, error) {
 	numCols := len(d.Symbols) + 1
 	otherCol := len(d.Symbols)
 
@@ -26,6 +30,9 @@ func MinimizeDFA(d *DFA) *DFA {
 	oldToReach[d.Start] = 0
 	reachOld = append(reachOld, d.Start)
 	for i := 0; i < len(reachOld); i++ {
+		if err := c.charge(numCols); err != nil {
+			return nil, err
+		}
 		old := reachOld[i]
 		for _, next := range d.Trans[old] {
 			if oldToReach[next] == -1 {
@@ -40,6 +47,9 @@ func MinimizeDFA(d *DFA) *DFA {
 	accept := make([]bool, n)
 	nonOtherCols := make([][]int, n)
 	for i, old := range reachOld {
+		if err := c.charge(numCols); err != nil {
+			return nil, err
+		}
 		accept[i] = d.Accept[old]
 		row := make([]int, numCols)
 		for col, nextOld := range d.Trans[old] {
@@ -88,6 +98,9 @@ func MinimizeDFA(d *DFA) *DFA {
 		changed := false
 		nextGroups := make([][]int, 0, len(groups))
 		for _, g := range groups {
+			if err := c.charge(len(g)); err != nil {
+				return nil, err
+			}
 			if len(g) <= 1 {
 				nextGroups = append(nextGroups, g)
 				continue
@@ -95,6 +108,9 @@ func MinimizeDFA(d *DFA) *DFA {
 			sigMap := make(map[string]int, len(g))
 			var splits [][]int
 			for _, s := range g {
+				if err := c.charge(len(nonOtherCols[s])); err != nil {
+					return nil, err
+				}
 				row := trans[s]
 				bg := groupOf[row[otherCol]]
 				keyBuf = keyBuf[:0]
@@ -135,6 +151,9 @@ func MinimizeDFA(d *DFA) *DFA {
 	numGroups := len(groups)
 	isDeadGid := make([]bool, numGroups)
 	for gid, g := range groups {
+		if err := c.charge(numCols); err != nil {
+			return nil, err
+		}
 		rep := g[0]
 		if accept[rep] {
 			continue
@@ -162,6 +181,9 @@ func MinimizeDFA(d *DFA) *DFA {
 
 	deadGid := -1
 	for i := 0; i < len(order); i++ {
+		if err := c.charge(numCols); err != nil {
+			return nil, err
+		}
 		gid := order[i]
 		rep := groups[gid][0]
 		for col := 0; col < numCols; col++ {
@@ -186,6 +208,9 @@ func MinimizeDFA(d *DFA) *DFA {
 	minTrans := make([][]int, len(order))
 	minAccept := make([]bool, len(order))
 	for newID, gid := range order {
+		if err := c.charge(numCols); err != nil {
+			return nil, err
+		}
 		rep := groups[gid][0]
 		minAccept[newID] = accept[rep]
 		row := make([]int, numCols)
@@ -200,5 +225,5 @@ func MinimizeDFA(d *DFA) *DFA {
 		Trans:   minTrans,
 		Start:   0,
 		Accept:  minAccept,
-	}
+	}, nil
 }
