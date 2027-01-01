@@ -68,7 +68,8 @@ let view,
   timeout,
   dirty = false,
   soundOn = true,
-  audioCtx;
+  audioCtx,
+  audioOut;
 try {
   if (localStorage.getItem('rex-sound') === '0') soundOn = false;
 } catch {}
@@ -77,7 +78,21 @@ function ensureAudio() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
-    if (!audioCtx) audioCtx = new Ctx();
+    if (!audioCtx) {
+      audioCtx = new Ctx();
+      if (audioCtx.createDynamicsCompressor) {
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -10;
+        comp.knee.value = 12;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.08;
+        comp.connect(audioCtx.destination);
+        audioOut = comp;
+      } else {
+        audioOut = audioCtx.destination;
+      }
+    }
     if (audioCtx.state === 'suspended') audioCtx.resume();
     return audioCtx;
   } catch {
@@ -95,35 +110,36 @@ function tone(freq, dur, type, vol, endFreq, delay = 0) {
     osc.frequency.setValueAtTime(freq, now);
     if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(audioOut || ctx.destination);
     osc.start(now);
-    osc.stop(now + dur + 0.02);
+    osc.stop(now + dur + 0.025);
   } catch {}
 }
 function playStepSound() {
   if (!soundOn || !view) return;
   if (index === input.length) {
     if (view.Match) {
-      tone(523.25, 0.14, 'sine', 0.09, 0, 0);
-      tone(783.99, 0.24, 'sine', 0.08, 0, 0.085);
+      tone(523.25, 0.17, 'triangle', 0.34, 0, 0);
+      tone(783.99, 0.28, 'triangle', 0.32, 0, 0.085);
+      tone(1046.5, 0.24, 'sine', 0.22, 0, 0.15);
     } else {
-      tone(329.63, 0.13, 'triangle', 0.07, 293.66, 0);
-      tone(220, 0.22, 'triangle', 0.07, 196, 0.09);
+      tone(329.63, 0.18, 'triangle', 0.32, 293.66, 0);
+      tone(220, 0.28, 'triangle', 0.32, 185, 0.095);
     }
     return;
   }
   const g = stage === 'AST' ? view.Min : graph();
   const states = g.Trace?.[index] || [];
   if (!states.length || g.Nodes[states[0]]?.Dead) {
-    tone(175, 0.095, 'triangle', 0.08, 115);
+    tone(240, 0.13, 'triangle', 0.32, 145);
   } else if (states.some((id) => g.Nodes[id].Accept)) {
-    tone(620, 0.065, 'triangle', 0.06, 680);
+    tone(660, 0.09, 'triangle', 0.28, 740);
   } else {
     const ratio = input.length ? index / input.length : 0;
-    tone(380 + ratio * 120, 0.045, 'sine', 0.055);
+    tone(440 + ratio * 140, 0.065, 'triangle', 0.24);
   }
 }
 function syncSoundBtn() {
@@ -140,7 +156,7 @@ $('sound').onclick = () => {
     localStorage.setItem('rex-sound', soundOn ? '1' : '0');
   } catch {}
   syncSoundBtn();
-  if (soundOn) tone(520, 0.04, 'sine', 0.06);
+  if (soundOn) tone(560, 0.06, 'triangle', 0.24);
 };
 const graph = () => view[stage];
 const isDFA = () => stage === 'Min' || stage === 'DFA';
