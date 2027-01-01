@@ -77,6 +77,8 @@ rex table --minimize '(a|b)*abb'
 rex dfa --minimize -- -a+
 ```
 
+In NFA text and diagrams, `.` matches any rune except newline and `ε` consumes no input. The quoted labels `'.'` and `'ε'` each consume that literal character. In DFA output, `OTHER` covers runes outside the pattern's literals and newline.
+
 ### Minimal DFA for `(a|b)*abb`
 
 ![Four live DFA states with start state q0 and accepting state q3](docs/dfa_min.png)
@@ -134,11 +136,13 @@ CI automatically renders `ast.png`, `nfa.png`, `dfa.png`, `dfa_min.png`, and edg
 
 - Full-string matching only (no substring search, capture groups, or backreferences).
 - No character classes (`[a-z]`, `\d`), anchors (`^`, `$`), or counted repetitions (`{n,m}`); `[ ] { } ^ $` must be escaped so behavior never diverges silently from Go's `regexp`.
-- Maximum pattern length: 1,000 runes.
-- Maximum DFA states during subset construction: 10,000 states (returns an error instead of exhausting memory).
+- `Parse` and `Compile` reject patterns longer than 1,000 runes.
+- Subset construction returns an error if it needs more than 10,000 DFA states before minimization, counting any reachable dead state. These limits do not cap compilation time or memory use. `Compile` has no cancellation option.
 - Duplicate quantifiers (`a**`, `a+?`) are syntax errors; wrap in parentheses (`(a*)*`) if nesting is intended.
 
 ## Benchmarks
+
+The benchmarks measure compilation and matching separately. The Bytes / op column reports the total bytes allocated per operation. Peak memory usage can differ.
 
 Measured with Go `1.25.1` (`windows/amd64`) on `13th Gen Intel(R) Core(TM) i7-13650HX` after Moore minimization (`go test -run=^$ -bench=. -benchmem ./regex`):
 
