@@ -615,6 +615,92 @@ function killEngine() {
   workerBusy = false;
   pendingReq = null;
 }
+function sampleChar(label, otherChar) {
+  if (label === 'OTHER') return otherChar;
+  if (label === '␣') return ' ';
+  if (label === '\\n') return '\n';
+  if (label === '\\t') return '\t';
+  if (label === '\\r') return '\r';
+  const m = /^U\+([0-9A-F]+)$/.exec(label);
+  if (m) return String.fromCodePoint(parseInt(m[1], 16));
+  return label;
+}
+function suggestSamples(g, current) {
+  const used = new Set(g.Edges.map((e) => e.Label));
+  const candidates = ['x', 'z', 'c', 'k', 'a', 'b', '1', '9', 'q', 'm', 'p', '@'];
+  const otherChar = candidates.find((ch) => !used.has(ch)) || '#';
+  const adj = g.Nodes.map(() => []);
+  for (const e of g.Edges) {
+    const ch = sampleChar(e.Label, otherChar);
+    const isCtrl = e.Label === '\\n' || e.Label === '\\r' || e.Label === '\\t' || e.Label.startsWith('U+');
+    const isOther = e.Label === 'OTHER';
+    const isDead = !!g.Nodes[e.To]?.Dead;
+    const rank = (isCtrl ? 8 : 0) + (isDead ? 4 : 0) + (isOther ? 2 : 0);
+    adj[e.From].push({ to: e.To, ch, rank });
+  }
+  for (const list of adj) list.sort((a, b) => a.rank - b.rank);
+  const accept = [],
+    rejectLive = [],
+    rejectDead = [];
+  const seen = new Set();
+  const queue = [{ s: 0, str: '' }];
+  let qi = 0;
+  while (qi < queue.length && qi < 700) {
+    const { s, str } = queue[qi++];
+    if (accept.length >= 3 && rejectLive.length >= 1 && rejectDead.length >= 1) break;
+    if (str !== current && !seen.has(str)) {
+      seen.add(str);
+      if (g.Nodes[s].Accept) {
+        if (accept.length < 3) accept.push({ str, ok: true });
+      } else if (g.Nodes[s].Dead) {
+        if (rejectDead.length < 2 && str.length > 0) rejectDead.push({ str, ok: false });
+      } else {
+        if (rejectLive.length < 2 && str.length > 0) rejectLive.push({ str, ok: false });
+      }
+    }
+    if (str.length >= 10 || g.Nodes[s].Dead) continue;
+    for (const edge of adj[s]) {
+      queue.push({ s: edge.to, str: str + edge.ch });
+    }
+  }
+  const rejects = [...rejectLive.slice(0, 1), ...rejectDead.slice(0, 1)];
+  if (rejects.length < 2) {
+    for (const r of [...rejectLive.slice(1), ...rejectDead.slice(1)]) {
+      if (rejects.length < 2) rejects.push(r);
+    }
+  }
+  return [...accept, ...rejects];
+}
+function renderSamples() {
+  const box = $('samples');
+  if (!view?.Min?.Nodes?.length) {
+    box.hidden = true;
+    return;
+  }
+  const items = suggestSamples(view.Min, $('input').value);
+  box.replaceChildren();
+  if (!items.length) {
+    box.hidden = true;
+    return;
+  }
+  const lbl = el('span', 'Try:');
+  lbl.className = 'label';
+  box.append(lbl);
+  for (const item of items) {
+    const pretty = item.str === '' ? 'ε' : item.str.replace(/ /g, '␣').replace(/\n/g, '↵');
+    const b = el('button', pretty);
+    b.type = 'button';
+    b.className = item.ok ? 'ok' : 'bad';
+    b.title = (item.ok ? 'Matching sample: ' : 'Rejected sample: ') + (item.str === '' ? 'empty string' : JSON.stringify(item.str));
+    b.prepend(icon(item.ok ? 'check' : 'x'));
+    b.onclick = () => {
+      $('input').value = item.str;
+      compile();
+    };
+    box.append(b);
+  }
+  box.hidden = false;
+}
 function fail(message, fatal = false) {
   if (fatal || workerReady) clearTimeout(timeout);
   if (workerReady) workerBusy = false;
@@ -625,6 +711,7 @@ function fail(message, fatal = false) {
   $('result').textContent = 'Error';
   $('result').className = 'bad';
   $('workspace').hidden = true;
+  $('samples').hidden = true;
   $('run').disabled = false;
 }
 function dispatch(req) {
@@ -698,6 +785,7 @@ function startEngine() {
       $('tape').append(b);
     });
     render(true);
+    renderSamples();
   };
   w.postMessage($('binary').textContent);
 }
@@ -742,6 +830,7 @@ for (const id of ['pattern', 'input']) {
     activeReqId = ++reqSeq;
     pendingReq = null;
     dirty = true;
+    if (id === 'pattern') $('samples').hidden = true;
     $('error').hidden = true;
     $('run').disabled = false;
     $('workspace').inert = true;
