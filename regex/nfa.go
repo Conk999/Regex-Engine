@@ -112,16 +112,27 @@ func (b *nfaBuilder) build(n Node) (int, int) {
 	}
 }
 
+func (n *NFA) validIndices() bool {
+	if n == nil || n.Start < 0 || n.Start >= len(n.Edges) || n.Accept < 0 || n.Accept >= len(n.Edges) {
+		return false
+	}
+	for _, edges := range n.Edges {
+		for _, edge := range edges {
+			if edge.To < 0 || edge.To >= len(n.Edges) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Match reports whether the entire string s is accepted by the NFA using
-// active-set simulation without backtracking.
+// active-set simulation without backtracking. Invalid state indices reject input.
 func (n *NFA) Match(s string) bool {
-	if n == nil {
+	if !n.validIndices() {
 		return false
 	}
 	numStates := len(n.Edges)
-	if numStates == 0 {
-		return false
-	}
 
 	seen := make([]int, numStates)
 	gen := 1

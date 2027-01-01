@@ -35,15 +35,18 @@ func BuildDFA(nfa *NFA) (*DFA, error) {
 }
 
 func buildDFA(nfa *NFA, maxStates int) (*DFA, error) {
+	if nfa == nil || len(nfa.Edges) == 0 {
+		return nil, fmt.Errorf("cannot build DFA from empty NFA")
+	}
+	if !nfa.validIndices() {
+		return nil, fmt.Errorf("cannot build DFA from NFA with invalid state indices")
+	}
 	return constructDFA(nfa, maxStates, nil)
 }
 
 func constructDFA(nfa *NFA, maxStates int, c *compileControl) (*DFA, error) {
 	if err := c.charge(0); err != nil {
 		return nil, err
-	}
-	if nfa == nil || len(nfa.Edges) == 0 {
-		return nil, fmt.Errorf("cannot build DFA from empty NFA")
 	}
 	if maxStates < 1 {
 		return nil, fmt.Errorf("%w (max %d states)", ErrDFAStateLimit, maxStates)
