@@ -1,6 +1,6 @@
 # PRD rex: Regex Engine dengan Go
 
-Draf v1.0 · 26 Desember 2026
+Spesifikasi [v1.0.0](https://github.com/Conk999/Regex-Engine/releases/tag/v1.0.0) · 1 Januari 2027
 
 ## 1. Ringkasan
 
@@ -253,7 +253,7 @@ jobs:
 
 ## 12. Definition of done v1.0
 
-- [ ] Semua FR lolos kriteria diterima
-- [ ] CI hijau di `main`
-- [ ] README berisi contoh CLI, gambar DFA, diagram arsitektur, hasil benchmark, dan batasan
-- [ ] Tag `v1.0.0` sudah dirilis
+- [x] FR-1 sampai FR-7 memenuhi kriteria penerimaan
+- [x] [CI di `main`](https://github.com/Conk999/Regex-Engine/actions/runs/53089976389) lolos pada commit rilis `6c2debd`
+- [x] [README](../README.md) berisi contoh CLI, gambar DFA, diagram arsitektur, hasil benchmark, dan batasan
+- [x] [Tag `v1.0.0`](https://github.com/Conk999/Regex-Engine/tree/v1.0.0) sudah dirilis
