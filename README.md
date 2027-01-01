@@ -4,6 +4,22 @@ Compile a regular expression into a minimal DFA, inspect each step, and match fu
 
 [Latest release](https://github.com/Conk999/Regex-Engine/releases/latest) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
 
+## Interactive visualizer
+
+Build the standalone website from the repository root with Go 1.25.1 or newer.
+
+```sh
+go run ./cmd/rexweb
+```
+
+Open `dist/index.html` in a browser. The file includes the Go engine compiled to WebAssembly and works offline. To choose a different output file, run `go run ./cmd/rexweb -o rex.html`.
+
+![Rex stepping through aababb with the minimized DFA and transition table](docs/visualizer.png)
+
+Try `(a|b)*abb` with `abbc`. Step through `abb`, then read the final `c` to see why a matching prefix can still fail a full match. Switch stages at the same step, select a DFA state to see its NFA subset, or download the diagram as SVG.
+
+The visualizer limits patterns to 64 runes, inputs to 128 runes, and DFAs to 256 states. It switches to a table for diagrams above 55 nodes or 170 edges. These limits apply only to the website.
+
 ## Architecture
 
 ```text
