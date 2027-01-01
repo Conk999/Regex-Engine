@@ -290,6 +290,51 @@ h1 .by {
   border-color: #ffffff14;
   box-shadow: none;
 }
+#samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: -14px 0 20px;
+}
+#samples .label {
+  color: var(--dim);
+  font-size: 12.5px;
+  margin-right: 2px;
+}
+#samples button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: 12.5px var(--mono);
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: #17191f;
+  color: #d6dae3;
+}
+#samples button svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+#samples button.ok {
+  color: var(--green);
+  border-color: #60e4b238;
+  background: #60e4b210;
+}
+#samples button.ok:hover {
+  background: #60e4b222;
+  border-color: #60e4b266;
+}
+#samples button.bad {
+  color: var(--red-ink);
+  border-color: #ff736b38;
+  background: #ff736b10;
+}
+#samples button.bad:hover {
+  background: #ff736b22;
+  border-color: #ff736b66;
+}
 #error {
   border-radius: 10px;
   margin: -10px 0 18px;
@@ -1141,6 +1186,10 @@ dialog::backdrop {
     grid-template-columns: 1fr auto;
     margin: 18px 0;
     gap: 12px 10px;
+  }
+  #samples {
+    margin: -6px 0 14px;
+    gap: 6px;
   }
   .field:first-child {
     grid-column: 1/-1;
