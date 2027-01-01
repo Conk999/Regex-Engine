@@ -237,8 +237,18 @@ function table() {
     }
   }
 }
+function simOutcome() {
+  const g = stage === 'AST' ? view.Min : graph();
+  const states = g.Trace?.[index] || [];
+  if (index === input.length) return view.Match ? 'accepted' : 'rejected';
+  if (!states.length || g.Nodes[states[0]]?.Dead) return 'dead';
+  return 'live';
+}
 function status() {
-  const states = stage === 'AST' ? view.Min.Trace[index] : graph().Trace[index];
+  const g = stage === 'AST' ? view.Min : graph();
+  const states = g.Trace[index];
+  const outcome = simOutcome();
+  $('workspace').dataset.outcome = outcome;
   $('position').textContent = 'Step ' + index + ' of ' + input.length;
   $('current').textContent = states.length ? states.map((id) => 'q' + id).join(', ') : '∅';
   $('bar').style.width = (input.length ? (100 * index) / input.length : 100) + '%';
@@ -258,22 +268,27 @@ function status() {
   $('prev').disabled = $('reset').disabled = index === 0 && !timer;
   $('next').disabled = index >= input.length;
   $('play').disabled = !input.length;
-  $('status').textContent =
-    index === input.length
-      ? view.Match
-        ? 'Accepted · Full string matched'
-        : 'Rejected · No full match'
-      : stage === 'AST'
-        ? 'Playback follows the minimized DFA.'
-        : !states.length
-          ? 'No active states remain.'
-          : graph().Nodes[states[0]]?.Dead
-            ? 'Dead state · No path to acceptance.'
-            : states.some((id) => graph().Nodes[id].Accept)
-              ? 'Accepting state · Input remains.'
-              : !index
-                ? 'Ready to read the first character.'
-                : 'Read ' + JSON.stringify(input[index - 1]) + ' · Next ' + JSON.stringify(input[index]);
+  const msg =
+    outcome === 'accepted'
+      ? 'Accepted · Full string matched'
+      : outcome === 'rejected'
+        ? 'Rejected · No full match'
+        : stage === 'AST'
+          ? 'Playback follows the minimized DFA.'
+          : !states.length
+            ? 'No active states remain.'
+            : g.Nodes[states[0]]?.Dead
+              ? 'Dead state · No path to acceptance.'
+              : states.some((id) => g.Nodes[id].Accept)
+                ? 'Accepting state · Input remains.'
+                : !index
+                  ? 'Ready to read the first character.'
+                  : 'Read ' + JSON.stringify(input[index - 1]) + ' · Next ' + JSON.stringify(input[index]);
+  const st = $('status');
+  st.className = outcome === 'accepted' ? 'ok' : outcome === 'rejected' || outcome === 'dead' ? 'bad' : '';
+  if (outcome === 'accepted') st.replaceChildren(icon('check'), msg);
+  else if (outcome === 'rejected' || outcome === 'dead') st.replaceChildren(icon('x'), msg);
+  else st.textContent = msg;
 }
 function render(redraw = false) {
   if (!view) return;
