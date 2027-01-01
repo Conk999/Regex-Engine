@@ -53,7 +53,10 @@
   <aside>
    <section class="panel sim">
     <div class="heading"><h2 data-icon="activity">Simulation</h2>
-     <label class="speed"><select aria-label="Playback speed" id="speed"><option>0.5×</option><option selected>1×</option><option>1.5×</option><option>2×</option></select><span data-icon="down"></span></label>
+     <div class="sim-actions">
+      <button id="sound" type="button" aria-pressed="true" aria-label="Mute simulation sound" data-icon="volume"></button>
+      <label class="speed"><select aria-label="Playback speed" id="speed"><option>0.5×</option><option selected>1×</option><option>1.5×</option><option>2×</option></select><span data-icon="down"></span></label>
+     </div>
     </div>
     <div class="readout"><span id="position">Step 0 of 6</span><span id="current" aria-live="polite"></span></div>
     <div id="tape" aria-label="Input characters"></div>
