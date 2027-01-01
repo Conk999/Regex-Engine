@@ -64,6 +64,59 @@ func TestNFADOTAndStringGolden(t *testing.T) {
 	}
 }
 
+func TestNFALiteralLabels(t *testing.T) {
+	for _, tc := range []struct{ pattern, label string }{
+		{"\\.", "'.'"},
+		{".", "."},
+		{"ε", "'ε'"},
+		{"()", "ε"},
+	} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			node, err := Parse(tc.pattern)
+			if err != nil {
+				t.Fatal(err)
+			}
+			nfa := BuildNFA(node)
+			if got := nfa.String(); !strings.Contains(got, "--"+tc.label+"-->") {
+				t.Errorf("want label %q in text:\n%s", tc.label, got)
+			}
+			if got := nfa.DOT(); !strings.Contains(got, "[label=\""+tc.label+"\"]") {
+				t.Errorf("want label %q in DOT:\n%s", tc.label, got)
+			}
+		})
+	}
+}
+
+func TestDFATablePipe(t *testing.T) {
+	for _, tc := range []struct {
+		pattern  string
+		minimize bool
+		want     string
+	}{
+		{"\\|", false, "| State | \\| |\n| --- | --- |\n| → q0 | q2 |\n| * q2 | - |"},
+		{"\\|", true, "| State | \\| |\n| --- | --- |\n| → q0 | q1 |\n| * q1 | - |"},
+		{"\\\\|\\|", false, "| State | \\ | \\| |\n| --- | --- | --- |\n| → q0 | q2 | q3 |\n| * q2 | - | - |\n| * q3 | - | - |"},
+	} {
+		node, err := Parse(tc.pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dfa, err := BuildDFA(BuildNFA(node))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.minimize {
+			dfa = MinimizeDFA(dfa)
+		}
+		if got := dfa.Table(); got != tc.want {
+			t.Errorf("pattern %q minimize=%t: got\n%s\nwant\n%s", tc.pattern, tc.minimize, got, tc.want)
+		}
+		if got := dfa.DOT(); !strings.Contains(got, "[label=\"|\"]") {
+			t.Errorf("expected literal pipe in DOT:\n%s", got)
+		}
+	}
+}
+
 func TestDFADOTStringAndTableGolden(t *testing.T) {
 	node, err := Parse("ab")
 	if err != nil {

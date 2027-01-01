@@ -8,6 +8,11 @@ import (
 )
 
 func BenchmarkCompile(b *testing.B) {
+	var uniq1000 strings.Builder
+	for i := range 1000 {
+		uniq1000.WriteRune(rune(0x0100 + i))
+	}
+
 	cases := []struct {
 		name    string
 		pattern string
@@ -15,6 +20,7 @@ func BenchmarkCompile(b *testing.B) {
 		{name: "simple", pattern: "(a|b)*abb"},
 		{name: "medium", pattern: "(a|b)*a" + strings.Repeat("(a|b)", 5)},
 		{name: "near_limit_large_subsets", pattern: "(a|b)*a" + strings.Repeat("(a|b)", 12) + strings.Repeat("d*", 460)},
+		{name: "unique_1000_literals", pattern: uniq1000.String()},
 	}
 
 	for _, tc := range cases {
