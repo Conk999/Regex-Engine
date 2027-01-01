@@ -602,10 +602,24 @@ $('modal').onclick = (e) => {
   if (e.target === $('modal')) $('modal').close();
 };
 const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
-function fail(message) {
+let workerReady = false,
+  workerBusy = false,
+  reqSeq = 0,
+  activeReqId = 0,
+  pendingReq = null;
+function killEngine() {
   clearTimeout(timeout);
   worker?.terminate();
   worker = null;
+  workerReady = false;
+  workerBusy = false;
+  pendingReq = null;
+}
+function fail(message, fatal = false) {
+  if (fatal || workerReady) clearTimeout(timeout);
+  if (workerReady) workerBusy = false;
+  pendingReq = null;
+  if (fatal) killEngine();
   $('error').hidden = false;
   $('error').textContent = message;
   $('result').textContent = 'Error';
@@ -613,48 +627,57 @@ function fail(message) {
   $('workspace').hidden = true;
   $('run').disabled = false;
 }
-function compile() {
-  stop();
-  const pattern = $('pattern').value,
-    str = $('input').value;
-  if (Array.from(pattern).length > 64 || Array.from(str).length > 128) {
-    fail('Use up to 64 characters in the pattern and 128 in the test string.');
-    return;
-  }
-  $('error').hidden = true;
-  $('workspace').inert = true;
-  dirty = true;
-  $('result').textContent = 'Building…';
-  $('result').className = 'pending';
-  $('run').disabled = true;
+function dispatch(req) {
   clearTimeout(timeout);
-  worker?.terminate();
+  workerBusy = true;
+  timeout = setTimeout(
+    () => fail('Compilation timed out. Try a smaller pattern.', true),
+    8000,
+  );
+  worker.postMessage(req);
+}
+function startEngine() {
   const w = (worker = new Worker(url));
-  timeout = setTimeout(() => fail('Engine startup timed out. Reload the page to try again.'), 15000);
+  workerReady = false;
+  workerBusy = false;
+  timeout = setTimeout(
+    () => fail('Engine startup timed out. Reload the page to try again.', true),
+    15000,
+  );
   w.onerror = () => {
-    if (worker === w) fail('The local WebAssembly worker could not start. Try a current browser.');
+    if (worker === w)
+      fail('The local WebAssembly worker could not start. Try a current browser.', true);
   };
   w.onmessage = ({ data }) => {
-    if (w !== worker) return;
+    if (worker !== w) return;
     if (data === 'ready') {
       clearTimeout(timeout);
-      timeout = setTimeout(() => fail('Compilation timed out. Try a smaller pattern.'), 8000);
-      w.postMessage({ pattern, input: str });
+      workerReady = true;
+      if (pendingReq) {
+        const req = pendingReq;
+        pendingReq = null;
+        if (req.id === activeReqId) dispatch(req);
+      }
       return;
     }
     clearTimeout(timeout);
-    w.terminate();
-    worker = null;
+    workerBusy = false;
+    if (data.id && data.id !== activeReqId) return;
     if (data.error) {
-      fail(data.error);
+      fail(data.error, true);
       return;
     }
-    view = data;
+    const res = data.res;
+    if (!res || res.error) {
+      fail(res?.error || 'Unexpected engine response.', false);
+      return;
+    }
+    view = res;
     for (const g of [view.AST, view.NFA, view.DFA, view.Min]) {
       g.Edges ??= [];
       g.Edges.forEach((e, i) => (e.id = i));
     }
-    input = Array.from(str);
+    input = Array.from(pendingInput);
     index = 0;
     selection = null;
     dirty = false;
@@ -678,6 +701,37 @@ function compile() {
   };
   w.postMessage($('binary').textContent);
 }
+let pendingInput = '';
+function compile() {
+  stop();
+  const pattern = $('pattern').value,
+    str = $('input').value;
+  if (Array.from(pattern).length > 64 || Array.from(str).length > 128) {
+    fail('Use up to 64 characters in the pattern and 128 in the test string.', false);
+    return;
+  }
+  $('error').hidden = true;
+  $('workspace').inert = true;
+  dirty = true;
+  $('result').textContent = workerReady ? 'Building…' : 'Loading…';
+  $('result').className = 'pending';
+  $('run').disabled = true;
+  const req = { id: ++reqSeq, pattern, input: str };
+  activeReqId = req.id;
+  pendingInput = str;
+  if (!worker) {
+    pendingReq = req;
+    startEngine();
+  } else if (!workerReady) {
+    pendingReq = req;
+  } else if (workerBusy) {
+    killEngine();
+    pendingReq = req;
+    startEngine();
+  } else {
+    dispatch(req);
+  }
+}
 $('editor').onsubmit = (e) => {
   e.preventDefault();
   compile();
@@ -685,9 +739,8 @@ $('editor').onsubmit = (e) => {
 for (const id of ['pattern', 'input']) {
   $(id).oninput = () => {
     stop();
-    clearTimeout(timeout);
-    worker?.terminate();
-    worker = null;
+    activeReqId = ++reqSeq;
+    pendingReq = null;
     dirty = true;
     $('error').hidden = true;
     $('run').disabled = false;
