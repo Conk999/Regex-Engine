@@ -1,6 +1,7 @@
 package regex
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"reflect"
@@ -188,7 +189,7 @@ func TestCompileDFAStateLimit(t *testing.T) {
 	if !re.Match(strings.Repeat("b", 422)) || re.Match(strings.Repeat("b", 423)) {
 		t.Fatal("wrong b-chain language at the state limit")
 	}
-	if _, err := Compile(pattern + "b"); err == nil || !strings.Contains(err.Error(), "DFA state limit exceeded") {
+	if re, err := Compile(pattern + "b"); re != nil || !errors.Is(err, ErrDFAStateLimit) || err.Error() != "DFA state limit exceeded (max 10000 states)" {
 		t.Fatalf("10001 states: want DFA state limit error, got %v", err)
 	}
 }

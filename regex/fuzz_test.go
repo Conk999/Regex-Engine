@@ -81,8 +81,7 @@ func FuzzMatch(f *testing.F) {
 			t.Fatalf("Compile(%q) returned %v, want *ParseError for invalid UTF-8", pattern, err)
 		}
 		if err != nil {
-			// BuildDFA currently reports the state limit as an untyped error.
-			if err.Error() == "DFA state limit exceeded (max 10000 states)" {
+			if errors.Is(err, ErrDFAStateLimit) {
 				return
 			}
 			t.Fatalf("unexpected Compile(%q) error: %v", pattern, err)
