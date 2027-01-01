@@ -43,6 +43,40 @@ func TestInvalidAST(t *testing.T) {
 	}
 }
 
+func TestExpandedASTLimit(t *testing.T) {
+	// Sharing a subtree doubles the number of visits at every level.
+	var node Node = &Empty{}
+	for range 11 {
+		node = &Concat{Left: node, Right: node}
+	}
+	node = &Repeat{Sub: node, Op: '*'} // 4095 + 1
+	if BuildNFA(node) == nil {
+		t.Fatal("4096 expanded nodes rejected")
+	}
+	if BuildNFA(&Repeat{Sub: node, Op: '?'}) != nil {
+		t.Fatal("4097 expanded nodes accepted")
+	}
+}
+
+func TestManualNFAIndices(t *testing.T) {
+	var empty *NFA
+	if empty.String() != "NFA (empty)" || empty.DOT() != (&NFA{}).DOT() {
+		t.Fatal("nil NFA should render as empty")
+	}
+	for _, n := range []*NFA{
+		nil, {}, {Edges: [][]Edge{nil}, Start: -1}, {Edges: [][]Edge{nil}, Accept: 1},
+		{Edges: [][]Edge{{{To: -1, Epsilon: true}}}},
+		{Edges: [][]Edge{{{To: 1, R: 'a'}}}},
+	} {
+		if d, err := BuildDFA(n); d != nil || err == nil {
+			t.Fatalf("invalid NFA produced %v, %v", d, err)
+		}
+		if n.Match("a") || n.Match("") {
+			t.Fatal("invalid NFA matched")
+		}
+	}
+}
+
 func TestInvalidDFA(t *testing.T) {
 	for _, d := range []*DFA{
 		nil, {}, {Start: -1, Trans: [][]int{{0}}, Accept: []bool{true}},
