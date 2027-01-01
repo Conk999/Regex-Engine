@@ -1,6 +1,8 @@
 # rex
 
-Regular expression engine in Go built from scratch using finite automata (no backtracking), with only the Go standard library.
+Compile a regular expression into a minimal DFA, inspect each step, and match full strings without backtracking. The engine uses only the Go standard library.
+
+[Release v1.0.0](https://github.com/Conk999/Regex-Engine/releases/tag/v1.0.0) · [Panduan TBA dalam bahasa Indonesia](docs/TBA.md) · [Benchmarks](#benchmarks)
 
 ## Architecture
 
@@ -77,7 +79,7 @@ rex table --minimize '(a|b)*abb'
 rex dfa --minimize -- -a+
 ```
 
-In NFA text and diagrams, `.` matches any rune except newline and `ε` consumes no input. The quoted labels `'.'` and `'ε'` each consume that literal character. In DFA output, `OTHER` covers runes outside the pattern's literals and newline.
+In NFA text and diagrams, `.` matches any rune except newline and `ε` consumes no input. The quoted labels `'.'` and `'ε'` each consume that literal character. In DFA output, `OTHER` covers any rune that is neither a literal in the pattern nor a newline.
 
 ### Minimal DFA for `(a|b)*abb`
 
