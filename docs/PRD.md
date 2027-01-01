@@ -78,14 +78,14 @@ rex match '(a|b)*abb' aabb
 rex ast   '(a|b)*abb'
 rex nfa   --format=dot '(a|b)*abb'
 rex dfa   --minimize --format=dot '(a|b)*abb' | dot -Tpng -o dfa.png
-rex table '(a|b)*abb'
+rex table --minimize '(a|b)*abb'
 ```
 
 Exit code: `0` cocok atau sukses, `1` tidak cocok, `2` pola atau argumen salah.
 
 ### Contoh tabel transisi
 
-DFA minimal untuk `(a|b)*abb` (dead state untuk karakter lain tidak ditampilkan):
+Dengan `--minimize`, `rex table` menampilkan empat state aktif untuk `(a|b)*abb`. Tabel ini tidak menampilkan dead state untuk karakter lain. Tanpa flag tersebut, `rex table` menampilkan DFA sebelum minimisasi.
 
 | State | a | b |
 | --- | --- | --- |

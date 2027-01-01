@@ -77,7 +77,13 @@ rex table --minimize '(a|b)*abb'
 rex dfa --minimize -- -a+
 ```
 
-Example minimal DFA transition table for `(a|b)*abb` (`rex table --minimize '(a|b)*abb'`, dead state omitted):
+### Minimal DFA for `(a|b)*abb`
+
+![Four live DFA states with start state q0 and accepting state q3](docs/dfa_min.png)
+
+Each state tracks the longest suffix of the input so far that is also a prefix of `abb`. The states `q0`, `q1`, `q2`, and `q3` correspond to the empty string, `a`, `ab`, and `abb`. Any character outside `a` and `b` leads to the dead state, which the diagram and table omit.
+
+Run `rex table --minimize '(a|b)*abb'` to see the transitions.
 
 | State | a | b |
 | --- | --- | --- |
@@ -86,7 +92,7 @@ Example minimal DFA transition table for `(a|b)*abb` (`rex table --minimize '(a|
 | q2 | q1 | q3 |
 | \* q3 | q1 | q0 |
 
-Example minimal DFA Graphviz output (`rex dfa --minimize --format=dot '(a|b)*abb'`):
+Run `rex dfa --minimize --format=dot '(a|b)*abb'` to generate the Graphviz source for the diagram.
 
 ```dot
 digraph DFA {
@@ -95,14 +101,14 @@ digraph DFA {
   __start [shape=none, label=""];
   q3 [shape=doublecircle];
   __start -> q0;
-  q0 -> q1 [label="a"];
   q0 -> q0 [label="b"];
+  q0 -> q1 [label="a"];
   q1 -> q1 [label="a"];
   q1 -> q2 [label="b"];
   q2 -> q1 [label="a"];
   q2 -> q3 [label="b"];
-  q3 -> q1 [label="a"];
   q3 -> q0 [label="b"];
+  q3 -> q1 [label="a"];
 }
 ```
 
