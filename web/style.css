@@ -11,6 +11,8 @@
   --dim: #a4aab6;
   --lime: #d2fb62;
   --green: #60e4b2;
+  --red: #ff736b;
+  --red-ink: #ff9c96;
   --mono: 'Cascadia Mono', Consolas, monospace;
   --pad: clamp(20px, 4vw, 72px);
 }
@@ -204,6 +206,12 @@ h1 .by {
   font-weight: 500;
   margin: 0 0 10px;
   color: #d9dbe0;
+}
+.field label .optional {
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 12.5px;
+  margin-left: 4px;
 }
 .box {
   gap: 12px;
@@ -432,6 +440,12 @@ footer {
 #graph [role='button'].is-active {
   filter: drop-shadow(0 0 16px #d2fb6266);
 }
+#graph [role='button'].is-active.is-good {
+  filter: drop-shadow(0 0 16px #60e4b277);
+}
+#graph [role='button'].is-active.is-bad {
+  filter: drop-shadow(0 0 16px #ff736b88);
+}
 #graph [role='button'].is-active .halo {
   transform-box: fill-box;
   transform-origin: center;
@@ -439,6 +453,12 @@ footer {
 }
 #graph .edge.is-hit {
   filter: drop-shadow(0 0 7px #d2fb6280);
+}
+#graph .edge.is-hit.is-good {
+  filter: drop-shadow(0 0 7px #60e4b288);
+}
+#graph .edge.is-hit.is-bad {
+  filter: drop-shadow(0 0 7px #ff736b99);
 }
 @keyframes pulse-ring {
   0%,
@@ -523,6 +543,9 @@ footer {
   width: 8px;
   height: 8px;
   margin: 0 3px;
+}
+#legend span:nth-child(3) i {
+  background: var(--red);
 }
 #legend span:last-child i {
   background: #282b30;
@@ -736,8 +759,86 @@ option {
   margin: 14px 0 0;
   color: var(--dim);
   font-size: 13px;
-  min-height: 19px;
+  min-height: 22px;
   overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition:
+    color 0.18s,
+    background 0.18s,
+    border-color 0.18s;
+}
+#status svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.3;
+}
+#status.ok,
+#status.bad {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+#status.ok {
+  color: var(--green);
+  background: #60e4b214;
+  border: 1px solid #60e4b238;
+}
+#status.bad {
+  color: var(--red-ink);
+  background: #fa797518;
+  border: 1px solid #ff736b4d;
+  box-shadow: 0 0 18px -6px #ff736b55;
+}
+#workspace[data-outcome='accepted'] #current {
+  color: var(--green);
+}
+#workspace[data-outcome='rejected'] #current,
+#workspace[data-outcome='dead'] #current {
+  color: var(--red-ink);
+}
+#workspace[data-outcome='accepted'] #bar {
+  background: linear-gradient(90deg, #32b989, var(--green));
+  box-shadow: 0 0 10px #60e4b299;
+}
+#workspace[data-outcome='rejected'] #bar,
+#workspace[data-outcome='dead'] #bar {
+  background: linear-gradient(90deg, #d84b44, var(--red));
+  box-shadow: 0 0 10px #ff736b99;
+}
+#workspace[data-outcome='dead'] #tape button.cursor {
+  border-color: var(--red);
+  background: #ff736b24;
+  color: var(--red-ink);
+  box-shadow:
+    0 0 14px -2px #ff736b55,
+    inset 0 1px 0 #ff736b44;
+}
+#workspace[data-outcome='accepted'] tr.active td {
+  color: var(--green);
+  background: #60e4b214;
+}
+#workspace[data-outcome='accepted'] tr.active td:first-child {
+  box-shadow: inset 3px 0 var(--green);
+}
+#workspace[data-outcome='rejected'] tr.active td,
+#workspace[data-outcome='dead'] tr.active td {
+  color: var(--red-ink);
+  background: #ff736b18;
+}
+#workspace[data-outcome='rejected'] tr.active td:first-child,
+#workspace[data-outcome='dead'] tr.active td:first-child {
+  box-shadow: inset 3px 0 var(--red);
+}
+#workspace[data-outcome='accepted'] td.used {
+  background: #60e4b22e;
+  color: var(--green);
+}
+#workspace[data-outcome='rejected'] td.used,
+#workspace[data-outcome='dead'] td.used {
+  background: #ff736b30;
+  color: var(--red-ink);
 }
 .transitions {
   display: flex;

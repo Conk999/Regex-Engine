@@ -68,62 +68,119 @@ let view,
   timeout,
   dirty = false,
   soundOn = true,
-  audioCtx;
+  audioCtx,
+  audioOut;
 try {
   if (localStorage.getItem('rex-sound') === '0') soundOn = false;
 } catch {}
+function makeAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  const ctx = new Ctx();
+  if (ctx.createDynamicsCompressor) {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.knee.value = 12;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.08;
+    comp.connect(ctx.destination);
+    audioOut = comp;
+  } else {
+    audioOut = ctx.destination;
+  }
+  return ctx;
+}
 function ensureAudio() {
   if (!soundOn) return null;
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx) audioCtx = new Ctx();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (!audioCtx || audioCtx.state === 'closed') audioCtx = makeAudio();
+    if (!audioCtx) return null;
+    if (audioCtx.state !== 'running' && audioCtx.resume) audioCtx.resume().catch(() => {});
     return audioCtx;
   } catch {
     return null;
   }
 }
+function recoverAudio(fromGesture = false) {
+  if (!soundOn || !audioCtx) return;
+  try {
+    if (audioCtx.state === 'closed' || (fromGesture && audioCtx.state === 'interrupted')) {
+      try {
+        audioCtx.close?.();
+      } catch {}
+      audioCtx = makeAudio();
+    }
+    if (audioCtx && audioCtx.state !== 'running' && audioCtx.resume) {
+      audioCtx.resume().catch(() => {
+        try {
+          audioCtx.close?.();
+        } catch {}
+        audioCtx = null;
+        audioOut = null;
+      });
+    }
+  } catch {
+    audioCtx = null;
+    audioOut = null;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') recoverAudio(false);
+});
+window.addEventListener('pageshow', () => recoverAudio(false));
+window.addEventListener('focus', () => recoverAudio(false));
+for (const ev of ['pointerdown', 'keydown']) {
+  window.addEventListener(ev, () => {
+    if (soundOn && audioCtx && audioCtx.state !== 'running') recoverAudio(true);
+  }, { passive: true });
+}
 function tone(freq, dur, type, vol, endFreq, delay = 0) {
   const ctx = ensureAudio();
   if (!ctx) return;
-  try {
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-  } catch {}
+  const playNow = () => {
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioOut || ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.025);
+    } catch {}
+  };
+  if (ctx.state === 'running') playNow();
+  else if (ctx.resume) ctx.resume().then(playNow, () => {});
+  else playNow();
 }
 function playStepSound() {
   if (!soundOn || !view) return;
   if (index === input.length) {
     if (view.Match) {
-      tone(523.25, 0.14, 'sine', 0.09, 0, 0);
-      tone(783.99, 0.24, 'sine', 0.08, 0, 0.085);
+      tone(523.25, 0.17, 'triangle', 0.34, 0, 0);
+      tone(783.99, 0.28, 'triangle', 0.32, 0, 0.085);
+      tone(1046.5, 0.24, 'sine', 0.22, 0, 0.15);
     } else {
-      tone(329.63, 0.13, 'triangle', 0.07, 293.66, 0);
-      tone(220, 0.22, 'triangle', 0.07, 196, 0.09);
+      tone(329.63, 0.18, 'triangle', 0.32, 293.66, 0);
+      tone(220, 0.28, 'triangle', 0.32, 185, 0.095);
     }
     return;
   }
   const g = stage === 'AST' ? view.Min : graph();
   const states = g.Trace?.[index] || [];
   if (!states.length || g.Nodes[states[0]]?.Dead) {
-    tone(175, 0.095, 'triangle', 0.08, 115);
+    tone(240, 0.13, 'triangle', 0.32, 145);
   } else if (states.some((id) => g.Nodes[id].Accept)) {
-    tone(620, 0.065, 'triangle', 0.06, 680);
+    tone(660, 0.09, 'triangle', 0.28, 740);
   } else {
     const ratio = input.length ? index / input.length : 0;
-    tone(380 + ratio * 120, 0.045, 'sine', 0.055);
+    tone(440 + ratio * 140, 0.065, 'triangle', 0.24);
   }
 }
 function syncSoundBtn() {
@@ -140,7 +197,7 @@ $('sound').onclick = () => {
     localStorage.setItem('rex-sound', soundOn ? '1' : '0');
   } catch {}
   syncSoundBtn();
-  if (soundOn) tone(520, 0.04, 'sine', 0.06);
+  if (soundOn) tone(560, 0.06, 'triangle', 0.24);
 };
 const graph = () => view[stage];
 const isDFA = () => stage === 'Min' || stage === 'DFA';
@@ -237,8 +294,18 @@ function table() {
     }
   }
 }
+function simOutcome() {
+  const g = stage === 'AST' ? view.Min : graph();
+  const states = g.Trace?.[index] || [];
+  if (index === input.length) return view.Match ? 'accepted' : 'rejected';
+  if (!states.length || g.Nodes[states[0]]?.Dead) return 'dead';
+  return 'live';
+}
 function status() {
-  const states = stage === 'AST' ? view.Min.Trace[index] : graph().Trace[index];
+  const g = stage === 'AST' ? view.Min : graph();
+  const states = g.Trace[index];
+  const outcome = simOutcome();
+  $('workspace').dataset.outcome = outcome;
   $('position').textContent = 'Step ' + index + ' of ' + input.length;
   $('current').textContent = states.length ? states.map((id) => 'q' + id).join(', ') : '∅';
   $('bar').style.width = (input.length ? (100 * index) / input.length : 100) + '%';
@@ -258,22 +325,38 @@ function status() {
   $('prev').disabled = $('reset').disabled = index === 0 && !timer;
   $('next').disabled = index >= input.length;
   $('play').disabled = !input.length;
-  $('status').textContent =
-    index === input.length
-      ? view.Match
-        ? 'Accepted · Full string matched'
-        : 'Rejected · No full match'
-      : stage === 'AST'
-        ? 'Playback follows the minimized DFA.'
-        : !states.length
-          ? 'No active states remain.'
-          : graph().Nodes[states[0]]?.Dead
-            ? 'Dead state · No path to acceptance.'
-            : states.some((id) => graph().Nodes[id].Accept)
-              ? 'Accepting state · Input remains.'
-              : !index
-                ? 'Ready to read the first character.'
-                : 'Read ' + JSON.stringify(input[index - 1]) + ' · Next ' + JSON.stringify(input[index]);
+  const msg =
+    outcome === 'accepted'
+      ? 'Accepted · Full string matched'
+      : outcome === 'rejected'
+        ? 'Rejected · No full match'
+        : stage === 'AST'
+          ? 'Playback follows the minimized DFA.'
+          : !states.length
+            ? 'No active states remain.'
+            : g.Nodes[states[0]]?.Dead
+              ? 'Dead state · No path to acceptance.'
+              : states.some((id) => g.Nodes[id].Accept)
+                ? 'Accepting state · Input remains.'
+                : !index
+                  ? 'Ready to read the first character.'
+                  : 'Read ' + JSON.stringify(input[index - 1]) + ' · Next ' + JSON.stringify(input[index]);
+  const st = $('status');
+  st.className = outcome === 'accepted' ? 'ok' : outcome === 'rejected' || outcome === 'dead' ? 'bad' : '';
+  if (outcome === 'accepted') st.replaceChildren(icon('check'), msg);
+  else if (outcome === 'rejected' || outcome === 'dead') st.replaceChildren(icon('x'), msg);
+  else st.textContent = msg;
+  const badge = $('result');
+  if (index === input.length) {
+    badge.className = view.Match ? '' : 'bad';
+    badge.replaceChildren(
+      icon(view.Match ? 'check' : 'x'),
+      view.Match ? 'Full match' : 'No match',
+    );
+  } else {
+    badge.className = 'pending';
+    badge.textContent = index === 0 ? 'Ready' : 'Step ' + index + '/' + input.length;
+  }
 }
 function render(redraw = false) {
   if (!view) return;
@@ -578,11 +661,6 @@ function compile() {
     $('workspace').hidden = false;
     $('workspace').inert = false;
     $('run').disabled = false;
-    $('result').className = view.Match ? '' : 'bad';
-    $('result').replaceChildren(
-      icon(view.Match ? 'check' : 'x'),
-      view.Match ? 'Full match' : 'No match',
-    );
     $('tape').replaceChildren();
     if (!input.length) $('tape').append(el('span', 'ε · Empty string'));
     input.forEach((ch, i) => {

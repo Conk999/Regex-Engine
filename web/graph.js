@@ -2,7 +2,8 @@ const $ = (id) => document.getElementById(id);
 const svg = $('graph');
 const NS = 'http://www.w3.org/2000/svg';
 const lime = '#d2fb62',
-  green = '#60e4b2';
+  green = '#60e4b2',
+  red = '#ff736b';
 function shape(parent, tag, props, text) {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
@@ -223,6 +224,8 @@ function draw() {
   for (const [id, col] of [
     ['arrow', '#a2a9b6'],
     ['lit', lime],
+    ['good', green],
+    ['bad', red],
   ]) {
     const m = shape(defs, 'marker', {
       id,
@@ -355,20 +358,39 @@ function paint() {
   const g = graph(),
     set = g.Trace?.[index] || [],
     moves = g.Moves?.[index - 1] || [];
+  const outcome =
+    stage === 'AST'
+      ? 'live'
+      : index === input.length
+        ? view.Match
+          ? 'accepted'
+          : 'rejected'
+        : !set.length || g.Nodes[set[0]]?.Dead
+          ? 'dead'
+          : 'live';
+  const bad = outcome === 'rejected' || outcome === 'dead';
+  const good = outcome === 'accepted';
+  const accent = bad ? red : good ? green : lime;
+  const activeInk = bad ? '#280a08' : good ? '#062118' : '#162009';
+  const haloFill = bad ? '#ff736b28' : good ? '#60e4b228' : '#d2fb6222';
+  const marker = bad ? 'url(#bad)' : good ? 'url(#good)' : 'url(#lit)';
+  const pillFill = bad ? '#321515' : good ? '#0f2a22' : '#222d0f';
   for (const [id, el] of nodeElements) {
     const { g: nodeGroup, n, body, txt, ring, halo } = el,
       active = set.includes(id),
       picked = selection === id;
     nodeGroup.classList.toggle('is-active', active);
+    nodeGroup.classList.toggle('is-bad', active && bad);
+    nodeGroup.classList.toggle('is-good', active && good);
     nodeGroup.classList.toggle('is-accept', !!n.Accept);
     nodeGroup.classList.toggle('is-picked', picked);
-    const ink = active ? '#162009' : n.Accept ? green : '#edf0f4';
-    body.setAttribute('fill', active ? lime : n.Accept ? '#14312c' : '#23272e');
-    body.setAttribute('stroke', picked ? '#fff' : active ? lime : n.Accept ? green : '#959daa');
+    const ink = active ? activeInk : n.Accept ? green : '#edf0f4';
+    body.setAttribute('fill', active ? accent : n.Accept ? '#14312c' : '#23272e');
+    body.setAttribute('stroke', picked ? '#fff' : active ? accent : n.Accept ? green : '#959daa');
     if (halo) {
       halo.setAttribute('opacity', active || picked ? 1 : 0);
-      halo.setAttribute('stroke', picked ? '#fff' : lime);
-      halo.setAttribute('fill', active ? '#d2fb6222' : 'none');
+      halo.setAttribute('stroke', picked ? '#fff' : accent);
+      halo.setAttribute('fill', active ? haloFill : 'none');
     }
     if (ring) ring.setAttribute('stroke', ink);
     txt.setAttribute('fill', ink);
@@ -376,12 +398,14 @@ function paint() {
   for (const { group, line, rect, text } of routeElements) {
     const hit = group.some((e) => moves.includes(e.id));
     line.classList.toggle('is-hit', hit);
-    line.setAttribute('stroke', hit ? lime : '#a2a9b6');
+    line.classList.toggle('is-bad', hit && bad);
+    line.classList.toggle('is-good', hit && good);
+    line.setAttribute('stroke', hit ? accent : '#a2a9b6');
     line.setAttribute('stroke-width', hit ? 2.6 : 2.25);
-    line.setAttribute('marker-end', hit ? 'url(#lit)' : 'url(#arrow)');
-    rect.setAttribute('fill', hit ? '#222d0f' : '#25292e');
-    rect.setAttribute('stroke', hit ? lime : '#41464d');
-    text.setAttribute('fill', hit ? lime : '#e2e6eb');
+    line.setAttribute('marker-end', hit ? marker : 'url(#arrow)');
+    rect.setAttribute('fill', hit ? pillFill : '#25292e');
+    rect.setAttribute('stroke', hit ? accent : '#41464d');
+    text.setAttribute('fill', hit ? accent : '#e2e6eb');
   }
 }
 function transform() {
