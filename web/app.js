@@ -343,31 +343,96 @@ $('examples').onclick = () => {
     $('content').append(button);
   }
 };
+const guides = {
+  en: {
+    title: 'How rex works',
+    sections: [
+      [
+        '1. Enter a pattern',
+        'Use | for alternatives, () for groups, * for zero or more, + for one or more and ? for optional. A dot matches one rune except newline. Use a backslash to escape punctuation such as a literal dot.',
+      ],
+      [
+        '2. Compare stages',
+        'AST shows the parse tree. NFA follows all paths, including ε transitions that consume nothing. DFA turns each set into a state. Minimization merges states that accept the same continuations.',
+      ],
+      [
+        '3. Follow the input',
+        'Press Play or step with the arrow keys. Select a character to jump to that step. A double ring marks an accepting state. The match badge checks the entire string.',
+      ],
+      [
+        '4. Inspect the graph',
+        'Select a state or table row to inspect its origin. Drag to pan, scroll to zoom or focus the graph and use the arrow keys. OTHER excludes literal symbols and newline. Dead states appear automatically when reached.',
+      ],
+      [
+        'Local execution',
+        'Your browser runs rex in a WebAssembly worker. The demo accepts 64 pattern and 128 input runes. Large graphs switch to a table. No inputs are uploaded.',
+      ],
+    ],
+  },
+  id: {
+    title: 'Cara kerja rex',
+    sections: [
+      [
+        '1. Masukkan pola',
+        'Gunakan | untuk alternatif, () untuk pengelompokan, * untuk nol atau lebih, + untuk satu atau lebih, dan ? untuk opsional. Titik (.) cocok dengan satu karakter (rune) selain baris baru. Gunakan backslash (\\) untuk men-escape tanda baca, misalnya titik literal.',
+      ],
+      [
+        '2. Bandingkan tahap',
+        'AST menampilkan pohon parse. NFA menelusuri semua jalur, termasuk transisi ε yang tidak membaca karakter. DFA mengubah tiap himpunan state menjadi satu state. Minimisasi menggabungkan state yang menerima kelanjutan yang sama.',
+      ],
+      [
+        '3. Ikuti input',
+        'Tekan Play atau geser langkah dengan tombol panah. Pilih karakter pada pita input untuk melompat ke langkah tersebut. Lingkaran ganda menandai state penerima. Lencana hasil memeriksa seluruh string.',
+      ],
+      [
+        '4. Periksa graf',
+        'Pilih state atau baris tabel untuk melihat asalnya. Seret untuk menggeser, scroll untuk zoom, atau fokuskan graf lalu pakai tombol panah. OTHER mencakup semua karakter selain simbol literal dalam pola dan baris baru. Dead state tampil otomatis saat dicapai.',
+      ],
+      [
+        'Eksekusi lokal',
+        'Browser menjalankan rex di dalam worker WebAssembly. Demo ini menerima hingga 64 rune untuk pola dan 128 rune untuk input. Graf besar otomatis beralih ke tabel. Tidak ada input yang diunggah.',
+      ],
+    ],
+  },
+};
+let guideLang = 'en';
+try {
+  const saved = localStorage.getItem('rex-guide-lang');
+  if (saved && guides[saved]) guideLang = saved;
+} catch {}
 $('guide').onclick = () => {
-  dialog('How rex works');
-  for (const [title, body] of [
-    [
-      '1. Enter a pattern',
-      'Use | for alternatives, () for groups, * for zero or more, + for one or more and ? for optional. A dot matches one rune except newline. Use a backslash to escape punctuation such as a literal dot.',
-    ],
-    [
-      '2. Compare stages',
-      'AST shows the parse tree. NFA follows all paths, including ε transitions that consume nothing. DFA turns each set into a state. Minimization merges states that accept the same continuations.',
-    ],
-    [
-      '3. Follow the input',
-      'Press Play or step with the arrow keys. Select a character to jump to that step. A double ring marks an accepting state. The match badge checks the entire string.',
-    ],
-    [
-      '4. Inspect the graph',
-      'Select a state or table row to inspect its origin. Drag to pan, scroll to zoom or focus the graph and use the arrow keys. OTHER excludes literal symbols and newline. Dead states appear automatically when reached.',
-    ],
-    [
-      'Local execution',
-      'Your browser runs rex in a WebAssembly worker. The demo accepts 64 pattern and 128 input runes. Large graphs switch to a table. No inputs are uploaded.',
-    ],
-  ])
-    $('content').append(el('strong', title), el('p', body));
+  dialog(guides[guideLang].title);
+  const switcher = document.createElement('div');
+  switcher.className = 'lang-switch';
+  switcher.setAttribute('role', 'group');
+  switcher.setAttribute('aria-label', 'Guide language');
+  const body = document.createElement('div');
+  body.className = 'guide-body';
+  const buttons = {};
+  const setLang = (lang) => {
+    guideLang = guides[lang] ? lang : 'en';
+    try {
+      localStorage.setItem('rex-guide-lang', guideLang);
+    } catch {}
+    const g = guides[guideLang];
+    $('modalTitle').textContent = g.title;
+    for (const code in buttons) buttons[code].setAttribute('aria-pressed', String(guideLang === code));
+    body.lang = guideLang;
+    body.replaceChildren();
+    for (const [title, text] of g.sections) body.append(el('strong', title), el('p', text));
+  };
+  for (const [code, label] of [
+    ['en', 'EN · English'],
+    ['id', 'ID · Indonesia'],
+  ]) {
+    const btn = el('button', label);
+    btn.type = 'button';
+    btn.onclick = () => setLang(code);
+    buttons[code] = btn;
+    switcher.append(btn);
+  }
+  $('content').replaceChildren(switcher, body);
+  setLang(guideLang);
 };
 $('close').onclick = () => $('modal').close();
 $('modal').onclick = (e) => {

@@ -717,6 +717,8 @@ kbd:nth-child(2) {
 }
 dialog {
   width: min(490px, 92vw);
+  max-height: min(88vh, 760px);
+  overflow-y: auto;
   border-radius: 16px;
   color: var(--ink);
   border: 1px solid #41444b;
@@ -747,6 +749,39 @@ dialog::backdrop {
 }
 #content strong {
   color: var(--ink);
+}
+.lang-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+#content .lang-switch button {
+  display: inline-flex;
+  justify-content: center;
+  width: auto;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-top: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--dim);
+}
+#content .lang-switch button:hover {
+  color: var(--ink);
+}
+#content .lang-switch button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--lime);
+}
+.guide-body p {
+  margin: 6px 0 14px;
+}
+.guide-body p:last-child {
+  margin-bottom: 0;
 }
 @media (max-width: 1100px) {
   :root {
