@@ -8,9 +8,10 @@ import (
 // MinimizeDFA reduces a DFA to its canonical minimal form using Moore's
 // partition-refinement algorithm and renumbers states deterministically via BFS
 // with live states numbered consecutively q0..q(k-1) and any dead state last.
+// It returns nil for a malformed or empty DFA.
 func MinimizeDFA(d *DFA) *DFA {
-	if d == nil || len(d.Trans) == 0 {
-		return d
+	if !d.valid() {
+		return nil
 	}
 
 	numCols := len(d.Symbols) + 1

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+	"unicode/utf8"
 )
 
 const maxDFAStates = 10000
@@ -11,6 +12,9 @@ const maxDFAStates = 10000
 // DFA is a deterministic finite automaton produced by subset construction.
 // Symbols holds sorted literal runes from the pattern plus '\n'.
 // Trans[state][len(Symbols)] is the OTHER column for any rune not in Symbols.
+// Manual DFAs must have strictly increasing valid symbols, a valid Start,
+// one Accept entry per state and complete rows with in-range destinations.
+// Rendering and minimization treat malformed tables as empty.
 type DFA struct {
 	Symbols []rune
 	Trans   [][]int
@@ -191,9 +195,32 @@ func collectAlphabet(nfa *NFA) ([]rune, map[rune]int, int) {
 	return symbols, symToCol, nlCol
 }
 
-// Match reports whether the entire string s is accepted by the DFA in O(len(s)) time.
+func (d *DFA) valid() bool {
+	if d == nil || d.Start < 0 || d.Start >= len(d.Trans) || len(d.Accept) != len(d.Trans) {
+		return false
+	}
+	for i, r := range d.Symbols {
+		if !utf8.ValidRune(r) || (i > 0 && r <= d.Symbols[i-1]) {
+			return false
+		}
+	}
+	for _, row := range d.Trans {
+		if len(row) != len(d.Symbols)+1 {
+			return false
+		}
+		for _, to := range row {
+			if to < 0 || to >= len(d.Trans) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Match reports whether a well-formed DFA accepts s. It checks only the
+// traversed path, so matching time stays linear for a fixed DFA.
 func (d *DFA) Match(s string) bool {
-	if len(d.Trans) == 0 {
+	if d == nil || d.Start < 0 || d.Start >= len(d.Trans) || len(d.Accept) != len(d.Trans) {
 		return false
 	}
 	state := d.Start
@@ -203,7 +230,13 @@ func (d *DFA) Match(s string) bool {
 		if !ok {
 			col = otherCol
 		}
+		if len(d.Trans[state]) != otherCol+1 {
+			return false
+		}
 		state = d.Trans[state][col]
+		if state < 0 || state >= len(d.Trans) {
+			return false
+		}
 	}
 	return d.Accept[state]
 }

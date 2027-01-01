@@ -19,8 +19,20 @@ type NFA struct {
 }
 
 // BuildNFA constructs a Thompson NFA from an AST root node with deterministic
-// sequential state numbering.
+// sequential state numbering. It accepts values and pointers. A nil root
+// denotes the empty pattern. Typed nils, missing children, invalid runes or
+// operators, cycles and trees exceeding 4096 expanded nodes return nil.
 func BuildNFA(root Node) *NFA {
+	if root != nil {
+		root = normalizeAST(root)
+		if root == nil {
+			return nil
+		}
+	}
+	return buildNFA(root)
+}
+
+func buildNFA(root Node) *NFA {
 	var b nfaBuilder
 	start, accept := b.build(root)
 	return &NFA{
@@ -103,6 +115,9 @@ func (b *nfaBuilder) build(n Node) (int, int) {
 // Match reports whether the entire string s is accepted by the NFA using
 // active-set simulation without backtracking.
 func (n *NFA) Match(s string) bool {
+	if n == nil {
+		return false
+	}
 	numStates := len(n.Edges)
 	if numStates == 0 {
 		return false

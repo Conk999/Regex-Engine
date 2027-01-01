@@ -1,7 +1,7 @@
 package regex
 
 // Regexp is a compiled regular expression. It is immutable after compilation
-// and safe for concurrent use by multiple goroutines.
+// and safe for concurrent use by multiple goroutines. The zero value matches nothing.
 type Regexp struct {
 	dfa *DFA
 }
@@ -12,7 +12,7 @@ func Compile(pattern string) (*Regexp, error) {
 	if err != nil {
 		return nil, err
 	}
-	dfa, err := BuildDFA(BuildNFA(ast))
+	dfa, err := BuildDFA(buildNFA(ast))
 	if err != nil {
 		return nil, err
 	}
@@ -21,5 +21,5 @@ func Compile(pattern string) (*Regexp, error) {
 
 // Match reports whether the entire string s matches the compiled pattern.
 func (r *Regexp) Match(s string) bool {
-	return r.dfa.Match(s)
+	return r != nil && r.dfa.Match(s)
 }
