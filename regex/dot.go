@@ -185,7 +185,11 @@ func (d *DFA) Table() string {
 	var b strings.Builder
 	b.WriteString("| State |")
 	for _, col := range cols {
-		fmt.Fprintf(&b, " %s |", d.colLabel(col))
+		label := d.colLabel(col)
+		if label == "|" {
+			label = `\|`
+		}
+		fmt.Fprintf(&b, " %s |", label)
 	}
 	b.WriteString("\n| --- |")
 	for range cols {
@@ -259,6 +263,9 @@ func edgeLabel(e Edge) string {
 	}
 	if e.Any {
 		return "."
+	}
+	if e.R == '.' || e.R == 'ε' {
+		return strconv.QuoteRune(e.R)
 	}
 	return formatSymbol(e.R)
 }
