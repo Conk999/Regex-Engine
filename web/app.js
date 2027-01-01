@@ -1,0 +1,482 @@
+const icons = {
+  layers: 'M12 3 2 8l10 5 10-5z M2 12l10 5 10-5M2 16l10 5 10-5',
+  down: 'm6 9 6 6 6-6',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  github:
+    'M9 22v-3c-4 1-4-2-6-2m12 5v-4a3 3 0 0 0-1-2c3-.4 6-1.5 6-7 0-1.5-.5-2.5-1.3-3.5.3-1 .3-2 0-3.5-2 0-3.7 1.4-4 1.6a13 13 0 0 0-6 0C8.3 3.4 6.5 2 5 2c-.5 1.5-.5 2.5-.1 3.5A5.5 5.5 0 0 0 3.5 9c0 5.5 3 6.6 6.1 7-.6.5-.8 1.1-.8 2v4',
+  network: 'M3 9h6v6H3z M15 3h6v6h-6z M15 15h6v6h-6z M9 12h3V6h3 M12 12v6h3',
+  tree: 'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4',
+  branch:
+    'M6 8v8M6 16c0-5 12 0 12-8 M3 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M3 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  nodes: 'M2 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M16 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M8 12h8M11 9l3 3-3 3',
+  min: 'M2 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M2 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M16 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M8 8c5 0 3 4 8 4M8 17c5 0 3-5 8-5',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  fit: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 8h8v8H8z',
+  minus: 'M5 12h14',
+  plus: 'M5 12h14M12 5v14',
+  info: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 11v5m0-9v.5',
+  activity: 'M2 12h5l3-9 4 18 3-9h5',
+  prev: 'M5 5v14m14-14L9 12l10 7z',
+  next: 'M19 5v14M5 5l10 7-10 7z',
+  reset: 'M4 10a8.5 8.5 0 1 1 2 8M4 4v6h6',
+  play: 'M6 4l13 8-13 8z',
+  pause: 'M6 5h4v14H6zM14 5h4v14h-4z',
+  table: 'M3 4h18v16H3zM3 10h18M3 15h18M10 10v10',
+  x: 'M6 6l12 12M6 18 18 6',
+  check: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12l3 3 5-6',
+  cpu: 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+};
+function icon(name) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('class', 'icon');
+  s.setAttribute('aria-hidden', 'true');
+  shape(s, 'path', { d: icons[name], fill: ['play', 'pause'].includes(name) ? 'currentColor' : 'none' });
+  return s;
+}
+document.querySelectorAll('[data-icon]').forEach((el) => el.prepend(icon(el.dataset.icon)));
+document
+  .querySelectorAll('button[aria-label],a[aria-label]')
+  .forEach((el) => (el.title = el.ariaLabel || el.getAttribute('aria-label')));
+const presets = [
+  ['Ends with abb', '(a|b)*abb', 'aababb'],
+  ['Binary pairs', '(01|10)+', '011001'],
+  ['Optional letter', 'colou?r', 'colour'],
+  ['One or more', 'a+b', 'aaab'],
+  ['Wildcard', 'c.t', 'c🐱t'],
+  ['Nested loops', '(a*)*', 'aaa'],
+  ['Dead state', '(a|b)*abb', 'abbc'],
+  ['Literal dot', 'a\\.b', 'a.b'],
+];
+const explain = {
+  AST: 'The syntax tree groups operators by precedence. Select a node to inspect its children.',
+  NFA: 'An ε transition consumes no input. Several states can be active at once.',
+  DFA: 'Each DFA state represents a set of NFA states. Select a state to see its members.',
+  Min: 'Equivalent DFA states are merged. Select a state to see which ones.',
+};
+let view,
+  stage = 'Min',
+  index = 0,
+  input = [],
+  showDead = false,
+  selection = null,
+  timer,
+  worker,
+  timeout,
+  dirty = false;
+const graph = () => view[stage];
+const isDFA = () => stage === 'Min' || stage === 'DFA';
+function visible() {
+  const g = graph(),
+    ids = g.Nodes.map((_, i) => i).filter(
+      (i) => !g.Nodes[i].Dead || showDead || g.Trace?.[index].includes(i),
+    );
+  const keep = new Set(ids);
+  return { ids, edges: g.Edges.filter((e) => keep.has(e.To) && keep.has(e.From)) };
+}
+function el(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+function inspect(id) {
+  if (!view) return;
+  stop();
+  selection = selection === id ? null : id;
+  render();
+  if (selection !== null) reveal(id);
+}
+$('clear').onclick = () => inspect(selection);
+function caption() {
+  $('clear').hidden = selection === null;
+  if (selection === null) {
+    $('explain').textContent = explain[stage];
+    return;
+  }
+  const g = graph(),
+    n = g.Nodes[selection];
+  let desc =
+    n.Label +
+    (n.Dead
+      ? ' · Dead state'
+      : n.Accept
+        ? ' · Accepting'
+        : selection === 0 && stage !== 'AST'
+          ? ' · Start'
+          : '');
+  const next = g.Edges.filter((e) => e.From === selection);
+  if (isDFA())
+    desc +=
+      ' · ' +
+      (stage === 'Min' ? 'Original DFA' : 'NFA subset') +
+      ' ' +
+      (n.Members?.length ? '{' + n.Members.map((i) => 'q' + i).join(', ') + '}' : '∅');
+  else if (stage === 'AST')
+    desc += ' · ' + (next.length ? next.map((e) => g.Nodes[e.To].Label).join(' → ') : 'Leaf node');
+  else
+    desc +=
+      ' · ' + (next.map((e) => e.Label + ' → q' + e.To).join('  /  ') || 'No outgoing transitions');
+  $('explain').textContent = desc;
+}
+function table() {
+  const g = graph(),
+    { ids, edges } = visible(),
+    tree = stage === 'AST';
+  const grid = $('table');
+  grid.replaceChildren();
+  const symbols = [...new Set(edges.map((e) => e.Label))];
+  const head = grid.createTHead().insertRow();
+  for (const str of tree ? ['Node', 'Children'] : ['State', ...symbols]) head.append(el('th', str));
+  const body = grid.createTBody();
+  const rows = new Map();
+  for (const e of edges) {
+    if (!rows.has(e.From)) rows.set(e.From, new Map());
+    const row = rows.get(e.From);
+    if (!row.has(e.Label)) row.set(e.Label, []);
+    row.get(e.Label).push(e);
+  }
+  const moved = g.Moves?.[index - 1] || [];
+  for (const id of ids) {
+    const n = g.Nodes[id],
+      tr = body.insertRow();
+    tr.dataset.id = id;
+    const btn = el('button', n.Label);
+    if (!tree) {
+      if (id === 0) btn.prepend('→ ');
+      if (n.Accept) btn.prepend(el('b', '* '));
+      if (n.Dead) btn.append(' ∅');
+    }
+    btn.onclick = () => inspect(id);
+    tr.insertCell().append(btn);
+    for (const s of tree ? [''] : symbols) {
+      const items = rows.get(id)?.get(s) || [];
+      const cell = tr.insertCell();
+      cell.textContent = items.map((e) => g.Nodes[e.To].Label).join(', ') || '–';
+      cell.classList.toggle(
+        'used',
+        items.some((e) => moved.includes(e.id)),
+      );
+    }
+  }
+}
+function status() {
+  const states = stage === 'AST' ? view.Min.Trace[index] : graph().Trace[index];
+  $('position').textContent = 'Step ' + index + ' of ' + input.length;
+  $('current').textContent = states.length ? states.map((id) => 'q' + id).join(', ') : '∅';
+  $('bar').style.width = (input.length ? (100 * index) / input.length : 100) + '%';
+  for (const [i, b] of [...$('tape').children].entries()) {
+    b.classList.toggle('past', i < index);
+    b.classList.toggle('cursor', i === index);
+    b.setAttribute('aria-current', i === index ? 'step' : 'false');
+  }
+  const tape = $('tape'),
+    here = tape.children[index] || tape.lastElementChild;
+  if (
+    here &&
+    (here.offsetLeft + here.offsetWidth > tape.scrollLeft + tape.clientWidth ||
+      here.offsetLeft < tape.scrollLeft)
+  )
+    tape.scrollLeft = here.offsetLeft - 60;
+  $('prev').disabled = $('reset').disabled = index === 0 && !timer;
+  $('next').disabled = index >= input.length;
+  $('play').disabled = !input.length;
+  $('status').textContent =
+    index === input.length
+      ? view.Match
+        ? 'Accepted · Full string matched'
+        : 'Rejected · No full match'
+      : stage === 'AST'
+        ? 'Playback follows the minimized DFA.'
+        : !states.length
+          ? 'No active states remain.'
+          : graph().Nodes[states[0]]?.Dead
+            ? 'Dead state · No path to acceptance.'
+            : states.some((id) => graph().Nodes[id].Accept)
+              ? 'Accepting state · Input remains.'
+              : !index
+                ? 'Ready to read the first character.'
+                : 'Read ' + JSON.stringify(input[index - 1]) + ' · Next ' + JSON.stringify(input[index]);
+}
+function render(redraw = false) {
+  if (!view) return;
+  if (redraw) {
+    document
+      .querySelectorAll('[data-stage]')
+      .forEach((b) => b.setAttribute('aria-pressed', b.dataset.stage === stage));
+    $('tableTitle').replaceChildren(icon('table'), stage === 'AST' ? 'Syntax tree' : 'Transition table');
+    $('dead').hidden = !isDFA() || !graph().Nodes.some((n) => n.Dead);
+    draw();
+    table();
+  }
+  paint();
+  caption();
+  status();
+  const g = graph();
+  if (isDFA()) {
+    const atDead = g.Nodes[g.Trace[index][0]].Dead;
+    $('dead').setAttribute('aria-pressed', String(showDead || atDead));
+    $('dead').disabled = atDead;
+    $('dead').title = atDead
+      ? 'The current state stays visible'
+      : 'Show dead state and hidden transitions';
+  }
+  const moves = g.Moves?.[index - 1] || [];
+  const cols = [...$('table').tHead.rows[0].cells].map((th) => th.textContent);
+  for (const tr of $('table').tBodies[0].rows) {
+    const id = Number(tr.dataset.id);
+    tr.classList.toggle('chosen', selection === id);
+    tr.classList.toggle('active', !!g.Trace?.[index].includes(id));
+    for (const cell of tr.cells)
+      cell.classList.toggle(
+        'used',
+        cell.cellIndex > 0 &&
+          moves.some((i) => g.Edges[i].From === id && g.Edges[i].Label === cols[cell.cellIndex]),
+      );
+  }
+}
+function step(value) {
+  if (!view || dirty) return;
+  const ids = visible().ids;
+  selection = null;
+  index = Math.max(0, Math.min(value, input.length));
+  render(ids.length !== visible().ids.length);
+  const active = graph().Trace?.[index];
+  if (active?.length === 1) {
+    reveal(active[0]);
+    const row = $('table').querySelector('tr.active'),
+      box = $('table').parentElement;
+    if (
+      row &&
+      (row.offsetTop < box.scrollTop + 38 ||
+        row.offsetTop + row.clientHeight > box.scrollTop + box.clientHeight)
+    )
+      box.scrollTop = row.offsetTop - 38;
+  }
+  if (index === input.length) stop();
+}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $('play').replaceChildren(icon('play'), 'Play');
+}
+function play() {
+  if (!view || dirty || !input.length) return;
+  if (timer) {
+    stop();
+    status();
+    return;
+  }
+  if (index === input.length) step(0);
+  $('play').replaceChildren(icon('pause'), 'Pause');
+  timer = setInterval(() => step(index + 1), 900 / parseFloat($('speed').value));
+  status();
+}
+$('play').onclick = play;
+$('speed').onchange = () => {
+  if (timer) {
+    stop();
+    play();
+  }
+};
+for (const [name, delta] of [
+  ['prev', -1],
+  ['next', 1],
+  ['reset', -Infinity],
+])
+  $(name).onclick = () => {
+    stop();
+    step(index + delta);
+  };
+$('dead').onclick = () => {
+  showDead = !showDead;
+  selection = null;
+  render(true);
+};
+document.querySelectorAll('[data-stage]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (!view) return;
+      stop();
+      stage = b.dataset.stage;
+      selection = null;
+      render(true);
+    }),
+);
+$('full').onclick = () => {
+  const on = $('canvas').classList.toggle('expanded');
+  $('full').title = on ? 'Exit expanded view' : 'Expand diagram';
+  $('full').setAttribute('aria-label', $('full').title);
+};
+window.addEventListener('keydown', (e) => {
+  if ($('modal').open || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+  if (e.key === 'Escape' && $('canvas').classList.contains('expanded')) {
+    $('full').click();
+    return;
+  }
+  if (e.target.closest('input,textarea,select,button,a,[role=button]')) return;
+  const name = { ' ': 'play', ArrowLeft: 'prev', ArrowRight: 'next' }[e.key];
+  if (name) {
+    e.preventDefault();
+    $(name).click();
+  }
+});
+function dialog(title) {
+  stop();
+  $('modalTitle').textContent = title;
+  $('content').replaceChildren();
+  $('modal').showModal();
+}
+$('examples').onclick = () => {
+  dialog('Try an example');
+  for (const [name, pattern, str] of presets) {
+    const button = el('button', name);
+    button.append(el('code', pattern));
+    button.onclick = () => {
+      $('modal').close();
+      $('pattern').value = pattern;
+      $('input').value = str;
+      stage = 'Min';
+      showDead = false;
+      compile();
+    };
+    $('content').append(button);
+  }
+};
+$('guide').onclick = () => {
+  dialog('How rex works');
+  for (const [title, body] of [
+    [
+      '1. Enter a pattern',
+      'Use | for alternatives, () for groups, * for zero or more, + for one or more and ? for optional. A dot matches one rune except newline. Use a backslash to escape punctuation such as a literal dot.',
+    ],
+    [
+      '2. Compare stages',
+      'AST shows the parse tree. NFA follows all paths, including ε transitions that consume nothing. DFA turns each set into a state. Minimization merges states that accept the same continuations.',
+    ],
+    [
+      '3. Follow the input',
+      'Press Play or step with the arrow keys. Select a character to jump to that step. A double ring marks an accepting state. The match badge checks the entire string.',
+    ],
+    [
+      '4. Inspect the graph',
+      'Select a state or table row to inspect its origin. Drag to pan, scroll to zoom or focus the graph and use the arrow keys. OTHER excludes literal symbols and newline. Dead states appear automatically when reached.',
+    ],
+    [
+      'Local execution',
+      'Your browser runs rex in a WebAssembly worker. The demo accepts 64 pattern and 128 input runes. Large graphs switch to a table. No inputs are uploaded.',
+    ],
+  ])
+    $('content').append(el('strong', title), el('p', body));
+};
+$('close').onclick = () => $('modal').close();
+$('modal').onclick = (e) => {
+  if (e.target === $('modal')) $('modal').close();
+};
+const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
+function fail(message) {
+  clearTimeout(timeout);
+  worker?.terminate();
+  worker = null;
+  $('error').hidden = false;
+  $('error').textContent = message;
+  $('result').textContent = 'Error';
+  $('result').className = 'bad';
+  $('workspace').hidden = true;
+  $('run').disabled = false;
+}
+function compile() {
+  stop();
+  const pattern = $('pattern').value,
+    str = $('input').value;
+  if (Array.from(pattern).length > 64 || Array.from(str).length > 128) {
+    fail('Use up to 64 characters in the pattern and 128 in the test string.');
+    return;
+  }
+  $('error').hidden = true;
+  $('workspace').inert = true;
+  dirty = true;
+  $('result').textContent = 'Building…';
+  $('result').className = 'pending';
+  $('run').disabled = true;
+  clearTimeout(timeout);
+  worker?.terminate();
+  const w = (worker = new Worker(url));
+  timeout = setTimeout(() => fail('Engine startup timed out. Reload the page to try again.'), 15000);
+  w.onerror = () => {
+    if (worker === w) fail('The local WebAssembly worker could not start. Try a current browser.');
+  };
+  w.onmessage = ({ data }) => {
+    if (w !== worker) return;
+    if (data === 'ready') {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => fail('Compilation timed out. Try a smaller pattern.'), 8000);
+      w.postMessage({ pattern, input: str });
+      return;
+    }
+    clearTimeout(timeout);
+    w.terminate();
+    worker = null;
+    if (data.error) {
+      fail(data.error);
+      return;
+    }
+    view = data;
+    for (const g of [view.AST, view.NFA, view.DFA, view.Min]) {
+      g.Edges ??= [];
+      g.Edges.forEach((e, i) => (e.id = i));
+    }
+    input = Array.from(str);
+    index = 0;
+    selection = null;
+    dirty = false;
+    $('workspace').hidden = false;
+    $('workspace').inert = false;
+    $('run').disabled = false;
+    $('result').className = view.Match ? '' : 'bad';
+    $('result').replaceChildren(
+      icon(view.Match ? 'check' : 'x'),
+      view.Match ? 'Full match' : 'No match',
+    );
+    $('tape').replaceChildren();
+    if (!input.length) $('tape').append(el('span', 'ε · Empty string'));
+    input.forEach((ch, i) => {
+      const b = el('button', ch === ' ' ? '␣' : ch === '\n' ? '↵' : ch);
+      b.title =
+        'Step ' + (i + 1) + ' · U+' + ch.codePointAt(0).toString(16).padStart(4, '0').toUpperCase();
+      b.setAttribute('aria-label', b.title);
+      b.onclick = () => {
+        stop();
+        step(i + 1);
+      };
+      $('tape').append(b);
+    });
+    render(true);
+  };
+  w.postMessage($('binary').textContent);
+}
+$('editor').onsubmit = (e) => {
+  e.preventDefault();
+  compile();
+};
+for (const id of ['pattern', 'input']) {
+  $(id).oninput = () => {
+    stop();
+    clearTimeout(timeout);
+    worker?.terminate();
+    worker = null;
+    dirty = true;
+    $('error').hidden = true;
+    $('run').disabled = false;
+    $('workspace').inert = true;
+    $('result').className = 'pending';
+    $('result').textContent = 'Edited';
+  };
+  $(id).onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      compile();
+    }
+  };
+}
+compile();
