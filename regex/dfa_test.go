@@ -123,7 +123,7 @@ func TestDFASymbolSemantics(t *testing.T) {
 }
 
 func TestDFAStateLimitBoundary(t *testing.T) {
-	// Pattern "a" has exactly 3 DFA states: start (q0), accept (q1), and dead state (q2).
+	// Pattern "a" has exactly 3 DFA states: start, accept, and dead.
 	ast, err := Parse("a")
 	if err != nil {
 		t.Fatalf("Parse failed: %v", err)
@@ -159,6 +159,37 @@ func TestDFAStateLimitBoundary(t *testing.T) {
 	}
 	if _, err := buildDFA(nfa5, exact-1); err == nil {
 		t.Fatalf("buildDFA at limit %d (exact-1) expected error, got nil", exact-1)
+	}
+}
+
+func TestCompileDFAStateLimit(t *testing.T) {
+	// The four a-cycles repeat together after lcm(7, 8, 9, 19) = 9,576 steps.
+	// The b branch adds 422 states, plus one shared start and one dead state.
+	var cycles []string
+	for _, n := range []int{7, 8, 9, 19} {
+		cycles = append(cycles, "("+strings.Repeat("a", n)+")*")
+	}
+	pattern := strings.Join(cycles, "|") + "|" + strings.Repeat("b", 422)
+	ast, err := Parse(pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dfa, err := BuildDFA(BuildNFA(ast))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(dfa.Trans); got != 10_000 {
+		t.Fatalf("got %d states before minimization, want 10000", got)
+	}
+	re, err := Compile(pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !re.Match(strings.Repeat("b", 422)) || re.Match(strings.Repeat("b", 423)) {
+		t.Fatal("wrong b-chain language at the state limit")
+	}
+	if _, err := Compile(pattern + "b"); err == nil || !strings.Contains(err.Error(), "DFA state limit exceeded") {
+		t.Fatalf("10001 states: want DFA state limit error, got %v", err)
 	}
 }
 

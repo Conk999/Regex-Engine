@@ -99,6 +99,77 @@ func TestMinimizeUnreachableAndIdempotence(t *testing.T) {
 	}
 }
 
+// A pair is distinguishable iff some common suffix leads to opposite
+// acceptance. Explore the product graph instead of refining partitions.
+func distinguishable(a *DFA, x int, b *DFA, y int) bool {
+	type pair struct{ left, right int }
+	queue := []pair{{x, y}}
+	seen := map[pair]bool{queue[0]: true}
+	for i := 0; i < len(queue); i++ {
+		p := queue[i]
+		if a.Accept[p.left] != b.Accept[p.right] {
+			return true
+		}
+		for col, left := range a.Trans[p.left] {
+			next := pair{left, b.Trans[p.right][col]}
+			if !seen[next] {
+				seen[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	return false
+}
+
+func checkMinimalDFA(t *testing.T, d *DFA) {
+	t.Helper()
+	m := MinimizeDFA(d)
+	if !reflect.DeepEqual(d.Symbols, m.Symbols) || distinguishable(d, d.Start, m, m.Start) {
+		t.Fatalf("language changed: original=%+v minimized=%+v", d, m)
+	}
+
+	reached := map[int]bool{m.Start: true}
+	queue := []int{m.Start}
+	for i := 0; i < len(queue); i++ {
+		for _, next := range m.Trans[queue[i]] {
+			if !reached[next] {
+				reached[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	for i := range m.Trans {
+		if !reached[i] {
+			t.Fatalf("q%d unreachable: original=%+v minimized=%+v", i, d, m)
+		}
+		for j := range i {
+			if !distinguishable(m, i, m, j) {
+				t.Fatalf("q%d and q%d equivalent: original=%+v minimized=%+v", i, j, d, m)
+			}
+		}
+	}
+}
+
+func TestMinimizeExhaustiveThreeStates(t *testing.T) {
+	// Every three-state transition table over newline and OTHER has six
+	// entries in base three. Try every acceptance mask and start state.
+	for table := range 3 * 3 * 3 * 3 * 3 * 3 {
+		for mask := range 1 << 3 {
+			for start := range 3 {
+				d := &DFA{Symbols: []rune{'\n'}, Start: start}
+				code := table
+				for s := range 3 {
+					d.Trans = append(d.Trans, []int{code % 3, code / 3 % 3})
+					d.Accept = append(d.Accept, mask&(1<<s) != 0)
+					code /= 9
+				}
+
+				checkMinimalDFA(t, d)
+			}
+		}
+	}
+}
+
 func TestMinimizeDifferentialFourWay(t *testing.T) {
 	patterns := []string{
 		"",
